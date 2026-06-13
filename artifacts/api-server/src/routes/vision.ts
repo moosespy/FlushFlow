@@ -4,20 +4,25 @@ import { AnalyzeImageBody, SpeakTextBody } from "@workspace/api-zod";
 
 const router = Router();
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+function makeOpenAIClient() {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
 
 const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
-const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid request body" });
+    return res.status(400).json({ error: "Invalid request: missing imageBase64 or mimeType" });
   }
 
   const { imageBase64, mimeType } = parsed.data;
+
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(500).json({ error: "OpenAI API key is not configured" });
+  }
+
+  const openai = makeOpenAIClient();
 
   try {
     const response = await openai.chat.completions.create({
@@ -48,24 +53,34 @@ router.post("/vision/analyze", async (req, res) => {
       "Unable to generate a description for this image.";
 
     return res.json({ summary });
-  } catch (err) {
+  } catch (err: unknown) {
     req.log.error({ err }, "OpenAI vision analysis failed");
-    return res.status(500).json({ error: "Image analysis failed" });
+
+    if (err && typeof err === "object" && "status" in err) {
+      const apiErr = err as { status: number; code?: string; message?: string };
+      if (apiErr.status === 401 || apiErr.code === "invalid_api_key") {
+        return res.status(500).json({ error: "Invalid OpenAI API key — please update it in Secrets" });
+      }
+      if (apiErr.status === 429) {
+        return res.status(500).json({ error: "OpenAI rate limit reached — please try again shortly" });
+      }
+    }
+
+    return res.status(500).json({ error: "Image analysis failed — please try again" });
   }
 });
 
 router.post("/vision/speak", async (req, res) => {
   const parsed = SpeakTextBody.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid request body" });
+    return res.status(400).json({ error: "Invalid request: missing text" });
   }
 
   const { text } = parsed.data;
 
-  if (!ELEVENLABS_API_KEY) {
-    return res
-      .status(500)
-      .json({ error: "ElevenLabs API key is not configured" });
+  const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY;
+  if (!elevenLabsApiKey) {
+    return res.status(500).json({ error: "ElevenLabs API key is not configured" });
   }
 
   try {
@@ -74,7 +89,7 @@ router.post("/vision/speak", async (req, res) => {
       {
         method: "POST",
         headers: {
-          "xi-api-key": ELEVENLABS_API_KEY,
+          "xi-api-key": elevenLabsApiKey,
           "Content-Type": "application/json",
           Accept: "audio/mpeg",
         },
@@ -95,7 +110,15 @@ router.post("/vision/speak", async (req, res) => {
         { status: elevenLabsRes.status, body: errorText },
         "ElevenLabs TTS failed",
       );
-      return res.status(500).json({ error: "Text-to-speech conversion failed" });
+
+      if (elevenLabsRes.status === 401) {
+        return res.status(500).json({ error: "Invalid ElevenLabs API key — please update it in Secrets" });
+      }
+      if (elevenLabsRes.status === 422) {
+        return res.status(500).json({ error: "Voice ID not found — please check the voice ID is correct" });
+      }
+
+      return res.status(500).json({ error: "Text-to-speech conversion failed — please try again" });
     }
 
     const audioBuffer = Buffer.from(await elevenLabsRes.arrayBuffer());
@@ -104,7 +127,7 @@ router.post("/vision/speak", async (req, res) => {
     return res.json({ audioBase64, mimeType: "audio/mpeg" });
   } catch (err) {
     req.log.error({ err }, "ElevenLabs TTS request failed");
-    return res.status(500).json({ error: "Text-to-speech conversion failed" });
+    return res.status(500).json({ error: "Text-to-speech conversion failed — please try again" });
   }
 });
 
