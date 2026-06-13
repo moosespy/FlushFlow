@@ -1,31 +1,11 @@
 import { Router } from "express";
-import { GoogleGenAI } from "@google/genai";
 import { AnalyzeImageBody, SpeakTextBody } from "@workspace/api-zod";
 
 const router = Router();
 
 const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
-
-// Models tried in order — stops at first success
-// Use explicit version suffixes; -latest aliases are not supported in v1/v1beta
-const GEMINI_MODELS = [
-  "gemini-2.0-flash",
-  "gemini-1.5-flash-002",
-  "gemini-1.5-flash-001",
-  "gemini-1.5-flash-8b-001",
-  "gemini-1.5-pro-002",
-];
-
-function isQuotaOrAvailabilityError(err: unknown): boolean {
-  const msg = String(err instanceof Error ? err.message : err).toLowerCase();
-  return (
-    msg.includes("quota") ||
-    msg.includes("429") ||
-    msg.includes("not found") ||
-    msg.includes("rate") ||
-    msg.includes("resource_exhausted")
-  );
-}
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
@@ -35,64 +15,69 @@ router.post("/vision/analyze", async (req, res) => {
 
   const { imageBase64, mimeType } = parsed.data;
 
-  const geminiKey = process.env.GEMINI_API_KEY;
-  if (!geminiKey) {
-    return res.status(500).json({ error: "Gemini API key is not configured" });
+  const groqKey = process.env.GROQ_API_KEY;
+  if (!groqKey) {
+    return res.status(500).json({ error: "Groq API key is not configured" });
   }
 
-  const ai = new GoogleGenAI({
-    apiKey: geminiKey,
-    httpOptions: { apiVersion: "v1" },
-  });
-
-  let lastErr: unknown = null;
-
-  for (const modelName of GEMINI_MODELS) {
-    try {
-      const result = await ai.models.generateContent({
-        model: modelName,
-        contents: [
+  try {
+    const groqRes = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: GROQ_VISION_MODEL,
+        messages: [
           {
-            parts: [
+            role: "user",
+            content: [
               {
-                inlineData: { data: imageBase64, mimeType },
+                type: "image_url",
+                image_url: {
+                  url: `data:${mimeType};base64,${imageBase64}`,
+                },
               },
               {
+                type: "text",
                 text: "Please describe this image in detail. Provide a clear, thorough summary of what you see — the subjects, setting, colors, mood, and any notable elements. Write it as a flowing, natural paragraph suitable to be read aloud.",
               },
             ],
           },
         ],
-      });
+        max_tokens: 1024,
+      }),
+    });
 
-      const summary = result.text;
-      if (!summary) {
-        return res.status(500).json({ error: "AI returned an empty response — please try again" });
-      }
+    if (!groqRes.ok) {
+      const errorText = await groqRes.text();
+      req.log.error({ status: groqRes.status, body: errorText }, "Groq vision API failed");
 
-      req.log.info({ model: modelName }, "Gemini analysis succeeded");
-      return res.json({ summary });
-    } catch (err) {
-      lastErr = err;
-      if (isQuotaOrAvailabilityError(err)) {
-        req.log.warn({ model: modelName, err }, "Gemini model unavailable, trying next");
-        continue;
+      if (groqRes.status === 401) {
+        return res.status(500).json({ error: "Invalid Groq API key — please update it in Secrets" });
       }
-      // Non-quota error — surface it immediately
-      req.log.error({ err }, "Gemini vision analysis failed");
-      const msg = String(err instanceof Error ? err.message : err).toLowerCase();
-      if (msg.includes("api_key") || msg.includes("api key") || msg.includes("403") || msg.includes("invalid")) {
-        return res.status(500).json({ error: "Invalid Gemini API key — please update it in Secrets" });
+      if (groqRes.status === 429) {
+        return res.status(500).json({ error: "Groq rate limit reached — please try again in a moment" });
       }
       return res.status(500).json({ error: "Image analysis failed — please try again" });
     }
-  }
 
-  // All models exhausted
-  req.log.error({ lastErr }, "All Gemini models exhausted");
-  return res.status(500).json({
-    error: "Gemini quota exceeded for all available models. Please wait a minute and try again, or add billing at console.cloud.google.com.",
-  });
+    const data = (await groqRes.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const summary = data.choices?.[0]?.message?.content;
+
+    if (!summary) {
+      return res.status(500).json({ error: "AI returned an empty response — please try again" });
+    }
+
+    req.log.info({ model: GROQ_VISION_MODEL }, "Groq vision analysis succeeded");
+    return res.json({ summary });
+  } catch (err) {
+    req.log.error({ err }, "Groq vision analysis failed");
+    return res.status(500).json({ error: "Image analysis failed — please try again" });
+  }
 });
 
 router.post("/vision/speak", async (req, res) => {
