@@ -1,0 +1,199 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { ChevronLeft, Sun, Moon, Trash2, User, Palette } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import {
+  getSettings, saveSettings, applySettingsToDOM, clearScans, clearGoals,
+  type AppSettings,
+} from "@/lib/storage";
+
+const BACKGROUNDS: { id: AppSettings["background"]; label: string; dark: string; light: string }[] = [
+  { id: "default",  label: "Default",  dark: "#151922", light: "#f5f7fa" },
+  { id: "midnight", label: "Midnight", dark: "#08090c", light: "#f5f7fa" },
+  { id: "warm",     label: "Warm",     dark: "#160f09", light: "#f5f7fa" },
+  { id: "forest",   label: "Forest",   dark: "#091410", light: "#f5f7fa" },
+  { id: "ocean",    label: "Ocean",    dark: "#080f18", light: "#f5f7fa" },
+];
+
+export default function Settings() {
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const [settings, setSettings] = useState<AppSettings>(() => getSettings());
+  const [confirmClear, setConfirmClear] = useState<"history" | "goals" | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const update = (patch: Partial<AppSettings>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    saveSettings(next);
+    applySettingsToDOM(next);
+  };
+
+  const saveAccount = () => {
+    saveSettings(settings);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+    toast({ title: "Account details saved." });
+  };
+
+  const handleClear = (what: "history" | "goals") => {
+    if (confirmClear !== what) { setConfirmClear(what); return; }
+    if (what === "history") { clearScans(); toast({ title: "Scan history cleared." }); }
+    if (what === "goals") { clearGoals(); toast({ title: "Goals cleared." }); }
+    setConfirmClear(null);
+  };
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col max-w-lg mx-auto px-4 sm:px-6 pb-28">
+
+      {/* Back button */}
+      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md pt-4 pb-3 border-b border-border/40 mb-6">
+        <button onClick={() => navigate("/")}
+          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors font-mono text-xs uppercase tracking-widest">
+          <ChevronLeft className="w-4 h-4" />Back
+        </button>
+        <h1 className="text-2xl font-semibold text-foreground mt-2">Settings</h1>
+      </div>
+
+      {/* ── Appearance ── */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-4">
+          <Palette className="w-4 h-4 text-amber-400" />
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Appearance</h2>
+        </div>
+
+        {/* Theme toggle */}
+        <div className="glass-panel rounded-xl p-4 mb-3">
+          <p className="text-sm font-medium text-foreground mb-3">Theme</p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => update({ theme: "dark" })}
+              className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
+                ${settings.theme === "dark"
+                  ? "bg-amber-500/15 border-amber-500/50 text-amber-400"
+                  : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"}`}>
+              <Moon className="w-4 h-4" />Dark
+            </button>
+            <button
+              onClick={() => update({ theme: "light" })}
+              className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
+                ${settings.theme === "light"
+                  ? "bg-amber-500/15 border-amber-500/50 text-amber-400"
+                  : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"}`}>
+              <Sun className="w-4 h-4" />Light
+            </button>
+          </div>
+        </div>
+
+        {/* Background selector — only in dark mode */}
+        {settings.theme === "dark" && (
+          <div className="glass-panel rounded-xl p-4">
+            <p className="text-sm font-medium text-foreground mb-3">Background</p>
+            <div className="flex gap-3">
+              {BACKGROUNDS.map((bg) => (
+                <button key={bg.id} onClick={() => update({ background: bg.id })}
+                  title={bg.label}
+                  className={`flex flex-col items-center gap-1.5 group transition-all`}>
+                  <div className={`w-10 h-10 rounded-full border-2 transition-all ${settings.background === bg.id ? "border-amber-400 scale-110" : "border-border/40 hover:border-border"}`}
+                    style={{ background: bg.dark }} />
+                  <span className={`text-[10px] font-mono uppercase tracking-wider transition-colors ${settings.background === bg.id ? "text-amber-400" : "text-muted-foreground/60"}`}>
+                    {bg.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── Account ── */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-4">
+          <User className="w-4 h-4 text-amber-400" />
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Account</h2>
+        </div>
+
+        <div className="glass-panel rounded-xl p-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Display Name</label>
+            <input
+              type="text"
+              value={settings.accountName}
+              onChange={(e) => setSettings({ ...settings, accountName: e.target.value })}
+              placeholder="Your name (optional)"
+              className="bg-background border border-border/50 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-amber-500/60 transition-colors"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Email</label>
+            <input
+              type="email"
+              value={settings.accountEmail}
+              onChange={(e) => setSettings({ ...settings, accountEmail: e.target.value })}
+              placeholder="email@example.com (optional)"
+              className="bg-background border border-border/50 rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-amber-500/60 transition-colors"
+            />
+          </div>
+          <Button
+            className={`h-11 font-mono uppercase text-sm transition-all ${saved ? "bg-green-500 hover:bg-green-500 text-white" : "bg-amber-500 hover:bg-amber-400 text-black"}`}
+            onClick={saveAccount}>
+            {saved ? "Saved" : "Save Changes"}
+          </Button>
+          <p className="text-xs text-muted-foreground/50 text-center">
+            All information is stored locally on this device only.
+          </p>
+        </div>
+      </section>
+
+      {/* ── Data ── */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-4">
+          <Trash2 className="w-4 h-4 text-amber-400" />
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Data</h2>
+        </div>
+
+        <div className="glass-panel rounded-xl p-4 flex flex-col gap-3">
+          <p className="text-xs text-muted-foreground">
+            All scan history and goals are stored locally in your browser. Clearing them is permanent.
+          </p>
+
+          <button
+            onClick={() => handleClear("history")}
+            className={`w-full h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
+              ${confirmClear === "history"
+                ? "bg-red-500/20 border-red-500/60 text-red-400"
+                : "border-border/50 text-muted-foreground hover:border-red-500/40 hover:text-red-400"}`}>
+            {confirmClear === "history" ? "Tap again to confirm" : "Clear Scan History"}
+          </button>
+
+          <button
+            onClick={() => handleClear("goals")}
+            className={`w-full h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
+              ${confirmClear === "goals"
+                ? "bg-red-500/20 border-red-500/60 text-red-400"
+                : "border-border/50 text-muted-foreground hover:border-red-500/40 hover:text-red-400"}`}>
+            {confirmClear === "goals" ? "Tap again to confirm" : "Clear All Goals"}
+          </button>
+
+          {confirmClear && (
+            <button onClick={() => setConfirmClear(null)}
+              className="text-xs text-muted-foreground/50 font-mono uppercase tracking-widest hover:text-muted-foreground transition-colors text-center">
+              Cancel
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* ── About ── */}
+      <section>
+        <div className="glass-panel rounded-xl p-4 text-center">
+          <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground/50">Bristol Scout</p>
+          <p className="text-xs text-muted-foreground/40 mt-1">
+            Data stored locally · Powered by Groq Llama 4 Scout · Voice by ElevenLabs
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

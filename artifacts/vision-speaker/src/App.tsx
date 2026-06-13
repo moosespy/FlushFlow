@@ -5,7 +5,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import History from "@/pages/history";
-import { TrendingUp } from "lucide-react";
+import Settings from "@/pages/settings";
+import { TrendingUp, FlaskConical, Settings as SettingsIcon } from "lucide-react";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -14,8 +15,9 @@ const queryClient = new QueryClient({
 function BottomNav() {
   const [location, navigate] = useLocation();
   const tabs = [
-    { path: "/",        label: "Scan",    icon: <span className="text-xl leading-none">💩</span> },
-    { path: "/history", label: "History", icon: <TrendingUp className="w-5 h-5" /> },
+    { path: "/",         label: "Scan",     icon: <FlaskConical className="w-5 h-5" /> },
+    { path: "/history",  label: "History",  icon: <TrendingUp className="w-5 h-5" /> },
+    { path: "/settings", label: "Settings", icon: <SettingsIcon className="w-5 h-5" /> },
   ];
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-md border-t border-border/40">
@@ -23,12 +25,9 @@ function BottomNav() {
         {tabs.map((tab) => {
           const active = tab.path === "/" ? location === "/" : location.startsWith(tab.path);
           return (
-            <button
-              key={tab.path}
-              onClick={() => navigate(tab.path)}
-              className={`flex flex-col items-center gap-1 py-3 px-10 transition-all duration-200
-                ${active ? "text-amber-400" : "text-muted-foreground hover:text-foreground"}`}
-            >
+            <button key={tab.path} onClick={() => navigate(tab.path)}
+              className={`flex flex-col items-center gap-1 py-3 px-8 transition-all duration-200
+                ${active ? "text-amber-400" : "text-muted-foreground hover:text-foreground"}`}>
               {tab.icon}
               <span className="text-[10px] font-mono uppercase tracking-widest">{tab.label}</span>
             </button>
@@ -45,6 +44,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/history" component={History} />
+        <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
       <BottomNav />

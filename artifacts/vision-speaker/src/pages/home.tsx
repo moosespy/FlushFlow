@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useAnalyzeImage, useSpeakText } from "@workspace/api-client-react";
 import {
   UploadCloud, Camera, Loader2, Play, Pause, RotateCcw,
   Volume2, X, Download, RefreshCw, Check, FlaskConical,
-  ChevronLeft, ChevronRight,
+  ChevronRight, ChevronLeft, XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -31,7 +31,7 @@ function BristolRing({ rank, animate: doAnimate }: { rank: number; animate: bool
     <div className="flex flex-col items-center gap-2">
       <div className="relative w-36 h-36">
         <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="10" />
+          <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="rgba(128,128,128,0.15)" strokeWidth="10" />
           <circle cx="60" cy="60" r={RADIUS} fill="none" stroke={color} strokeWidth="10"
             strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} strokeDashoffset={offset}
             style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(0.34,1.56,0.64,1), stroke 0.4s" }}
@@ -43,7 +43,7 @@ function BristolRing({ rank, animate: doAnimate }: { rank: number; animate: bool
         </div>
       </div>
       <div className="text-center">
-        <p className="text-sm font-semibold text-white">{info.label} {info.emoji}</p>
+        <p className="text-sm font-semibold text-foreground">{info.label}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{info.health}</p>
       </div>
     </div>
@@ -67,7 +67,6 @@ export default function Home() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
   const [activeSlide, setActiveSlide] = useState(0);
-  const [showSwipeHint, setShowSwipeHint] = useState(false);
   const [modalState, setModalState] = useState<ModalState>("closed");
   const [capturedDataUrl, setCapturedDataUrl] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -77,7 +76,6 @@ export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const touchStartX = useRef(0);
 
   const { toast } = useToast();
   const analyzeMutation = useAnalyzeImage();
@@ -128,7 +126,7 @@ export default function Home() {
     } catch (err) {
       setCameraError(err instanceof Error && err.name === "NotAllowedError"
         ? "Camera access denied — please allow camera permission."
-        : "Could not open camera. Make sure a camera is connected.");
+        : "Could not open camera.");
     }
   }, []);
 
@@ -141,7 +139,9 @@ export default function Home() {
     setModalState("captured"); stopCamera();
   }, [stopCamera]);
 
-  const closeModal = useCallback(() => { stopCamera(); setCapturedDataUrl(null); setCameraError(null); setModalState("closed"); }, [stopCamera]);
+  const closeModal = useCallback(() => {
+    stopCamera(); setCapturedDataUrl(null); setCameraError(null); setModalState("closed");
+  }, [stopCamera]);
 
   const useCapturedPhoto = useCallback(() => {
     if (!capturedDataUrl) return;
@@ -158,7 +158,7 @@ export default function Home() {
   // ── Upload ────────────────────────────────────────────────────────────────
   const resetOutput = () => {
     setSummary(null); setIsPoop(null); setBristolRank(null); setDietaryAdvice([]);
-    setAudioUrl(null); setAudioProgress(0); setIsPlaying(false); setActiveSlide(0); setShowSwipeHint(false);
+    setAudioUrl(null); setAudioProgress(0); setIsPlaying(false); setActiveSlide(0);
   };
 
   const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,10 +189,13 @@ export default function Home() {
           if (audioUrl) URL.revokeObjectURL(audioUrl);
           setAudioUrl(url); setAudioProgress(0); setAppState("audioReady");
           setTimeout(() => audioRef.current?.play().catch(() =>
-            toast({ title: "Autoplay blocked", description: "Click play to hear the analysis." })), 150);
+            toast({ title: "Tap play to hear the analysis." })), 150);
         } catch { setAppState("summaryReady"); toast({ title: "Audio error", variant: "destructive" }); }
       },
-      onError: () => { setAppState("summaryReady"); toast({ title: "Voice failed — check ElevenLabs key", variant: "destructive" }); },
+      onError: () => {
+        setAppState("summaryReady");
+        toast({ title: "Voice unavailable", description: "Check your ElevenLabs API key in settings.", variant: "destructive" });
+      },
     });
   }, [audioUrl, speakMutation, toast]);
 
@@ -222,11 +225,7 @@ export default function Home() {
           setAppState("summaryReady");
 
           if (data.isPoop && data.bristolRank) {
-            // Save to history
             addScan({ date: new Date().toISOString(), bristolRank: data.bristolRank, summary: data.summary, dietaryAdvice: advice });
-            // Show swipe hint then auto-play voice
-            setShowSwipeHint(true);
-            setTimeout(() => setShowSwipeHint(false), 4500);
             triggerSpeak(data.summary);
           }
         },
@@ -255,8 +254,9 @@ export default function Home() {
       {/* Ambient glow */}
       <div className="fixed inset-0 pointer-events-none -z-10">
         <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] blur-[120px] rounded-full transition-all duration-1000"
-          style={{ background: `${color}15` }} />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[40%] h-[40%] bg-amber-900/10 blur-[100px] rounded-full" />
+          style={{ background: `${color}12` }} />
+        <div className="absolute bottom-[-20%] right-[-10%] w-[40%] h-[40%] blur-[100px] rounded-full"
+          style={{ background: `${color}08` }} />
       </div>
 
       <input type="file" ref={fileInputRef} onChange={onFileSelect} accept="image/*" className="hidden" />
@@ -267,7 +267,7 @@ export default function Home() {
         {/* LEFT: upload */}
         <div className="flex flex-col gap-6">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white flex items-center gap-3">
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground flex items-center gap-3">
               <FlaskConical className="w-7 h-7 text-amber-400" />
               Bristol Scout
             </h1>
@@ -303,20 +303,14 @@ export default function Home() {
 
             {appState === "analyzing" && (
               <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex flex-col items-center justify-center z-10 gap-4">
-                <div className="relative w-16 h-16">
-                  <svg className="w-full h-full animate-spin" viewBox="0 0 64 64">
-                    <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(251,191,36,0.15)" strokeWidth="6" />
-                    <circle cx="32" cy="32" r="26" fill="none" stroke="#fbbf24" strokeWidth="6" strokeLinecap="round" strokeDasharray="40 123" />
-                  </svg>
-                  <span className="absolute inset-0 flex items-center justify-center text-2xl">💩</span>
-                </div>
+                <Loader2 className="w-10 h-10 text-amber-400 animate-spin" />
                 <p className="font-mono text-sm text-amber-400 tracking-widest uppercase">Scanning Sample…</p>
               </div>
             )}
           </div>
 
           <Button size="lg"
-            className="h-14 font-mono uppercase tracking-wider text-sm bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_24px_-4px_rgba(251,191,36,0.5)]"
+            className="h-14 font-mono uppercase tracking-wider text-sm bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_24px_-4px_rgba(251,191,36,0.4)]"
             disabled={appState === "idle" || appState === "analyzing"}
             onClick={handleAnalyze}>
             {appState === "analyzing"
@@ -325,41 +319,27 @@ export default function Home() {
           </Button>
         </div>
 
-        {/* RIGHT: swipeable output */}
-        <div className="glass-panel rounded-xl flex flex-col min-h-[420px] overflow-hidden relative">
-
-          {/* Slide indicators */}
-          {isPoop && (
-            <div className="absolute top-3 right-4 z-10 flex gap-1.5">
-              {[0, 1].map((i) => (
-                <button key={i} onClick={() => setActiveSlide(i)}
-                  className={`w-6 h-1.5 rounded-full transition-all ${activeSlide === i ? "bg-amber-400" : "bg-border hover:bg-muted-foreground"}`} />
-              ))}
-            </div>
-          )}
+        {/* RIGHT: output panel */}
+        <div className="glass-panel rounded-xl flex flex-col min-h-[420px] overflow-hidden">
 
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 flex-shrink-0">
             <h2 className="font-mono text-sm tracking-widest uppercase text-muted-foreground">
-              {isPoop === null ? "Bristol Analysis" : activeSlide === 0 ? "Analysis Result" : "Diet Tips"}
+              {activeSlide === 0 ? "Analysis" : "Diet Tips"}
             </h2>
             <div className="flex items-center gap-2">
               <span className="relative flex h-2 w-2">
                 {summary && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />}
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${summary ? "bg-amber-400" : "bg-muted"}`} />
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${summary ? "bg-amber-400" : "bg-muted-foreground/30"}`} />
               </span>
-              <span className="text-xs font-mono text-muted-foreground">STATUS</span>
+              <span className="text-xs font-mono text-muted-foreground">
+                {summary ? (isPoop ? `Type ${bristolRank}` : "Not a sample") : "Waiting"}
+              </span>
             </div>
           </div>
 
-          {/* Swipeable slides */}
-          <div className="flex-1 overflow-hidden relative"
-            onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
-            onTouchEnd={(e) => {
-              const dx = e.changedTouches[0].clientX - touchStartX.current;
-              if (isPoop && dx < -60 && activeSlide === 0) setActiveSlide(1);
-              if (isPoop && dx > 60 && activeSlide === 1) setActiveSlide(0);
-            }}>
+          {/* Slides */}
+          <div className="flex-1 overflow-hidden relative">
             <motion.div
               className="flex h-full"
               animate={{ x: `${-activeSlide * 100}%` }}
@@ -369,27 +349,37 @@ export default function Home() {
               <div className="w-full flex-shrink-0 flex flex-col p-6 gap-4">
                 {isPoop === false ? (
                   <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
-                    <span className="text-6xl">🚫</span>
+                    <XCircle className="w-14 h-14 text-muted-foreground/40" strokeWidth={1.5} />
                     <div>
-                      <p className="text-lg font-semibold text-white mb-1">Not a stool sample</p>
+                      <p className="text-base font-semibold text-foreground mb-1">Not a stool sample</p>
                       <p className="text-sm text-muted-foreground leading-relaxed">{summary}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground/60 font-mono uppercase tracking-widest">Please upload a stool image for Bristol analysis</p>
+                    <p className="text-xs text-muted-foreground/50 font-mono uppercase tracking-widest">
+                      Please upload a stool image for Bristol analysis
+                    </p>
                   </div>
                 ) : bristolRank ? (
                   <>
                     <div className="flex justify-center">
                       <BristolRing rank={bristolRank} animate={appState !== "analyzing"} />
                     </div>
-                    <p className="text-sm leading-relaxed text-foreground/90 flex-1 overflow-y-auto">{summary}</p>
+                    <div className="flex-1 overflow-y-auto">
+                      {summary && summary.includes("\n\n") ? (
+                        summary.split("\n\n").map((para, i) => (
+                          <p key={i} className={`text-sm leading-relaxed text-foreground/90 ${i > 0 ? "mt-3" : ""}`}>{para}</p>
+                        ))
+                      ) : (
+                        <p className="text-sm leading-relaxed text-foreground/90">{summary}</p>
+                      )}
+                    </div>
                   </>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center gap-3">
                     <div className="w-32 h-32 rounded-full border-2 border-dashed border-border/30 flex items-center justify-center">
-                      <span className="text-4xl opacity-20">💩</span>
+                      <FlaskConical className="w-10 h-10 text-muted-foreground/20" strokeWidth={1} />
                     </div>
                     <p className="text-muted-foreground/40 font-mono text-xs uppercase tracking-widest text-center">
-                      {appState === "analyzing" ? "Scanning sample…" : "Awaiting sample input"}
+                      {appState === "analyzing" ? "Scanning…" : "Awaiting sample input"}
                     </p>
                   </div>
                 )}
@@ -405,14 +395,19 @@ export default function Home() {
                         {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                       </Button>
                       <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-                        <div className="h-full bg-amber-400 transition-all duration-100" style={{ width: `${audioProgress}%` }} />
+                        <div className="h-full bg-amber-400 transition-all duration-100 rounded-full" style={{ width: `${audioProgress}%` }} />
                       </div>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" onClick={replay}><RotateCcw className="w-4 h-4" /></Button>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" onClick={() => summary && triggerSpeak(summary)}><RefreshCw className="w-4 h-4" /></Button>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground" onClick={replay}>
+                        <RotateCcw className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground"
+                        onClick={() => summary && triggerSpeak(summary)}>
+                        <RefreshCw className="w-4 h-4" />
+                      </Button>
                     </div>
                   ) : (
                     <Button variant="secondary"
-                      className="w-full h-12 font-mono uppercase tracking-wider text-sm bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/20"
+                      className="w-full h-12 font-mono uppercase tracking-wider text-sm text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20"
                       disabled={!summary || !isPoop || appState === "speaking"}
                       onClick={() => summary && triggerSpeak(summary)}>
                       {appState === "speaking"
@@ -426,62 +421,52 @@ export default function Home() {
               {/* Slide 1: Diet tips */}
               <div className="w-full flex-shrink-0 flex flex-col p-6 gap-4 overflow-y-auto">
                 {rankInfo && (
-                  <div className="flex items-center gap-3 pb-3 border-b border-border/50">
-                    <span className="text-2xl">{rankInfo.emoji}</span>
-                    <div>
-                      <p className="font-semibold text-white text-sm">{rankInfo.label} · {rankInfo.health}</p>
-                      <p className="text-xs text-muted-foreground">Personalised recommendations</p>
-                    </div>
+                  <div className="pb-3 border-b border-border/50">
+                    <p className="font-semibold text-foreground text-sm">{rankInfo.label} — {rankInfo.health}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Personalised recommendations</p>
                   </div>
                 )}
                 <ul className="space-y-3 flex-1">
                   {advice.map((tip, i) => (
                     <li key={i} className="flex gap-3 text-sm leading-relaxed text-foreground/90">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 text-xs flex items-center justify-center font-mono font-bold mt-0.5">{i + 1}</span>
+                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-amber-500/15 text-amber-400 text-xs flex items-center justify-center font-mono font-bold mt-0.5">{i + 1}</span>
                       <span>{tip}</span>
                     </li>
                   ))}
                   {advice.length === 0 && (
-                    <li className="text-muted-foreground/40 text-sm text-center py-8 font-mono uppercase tracking-widest">Analyse a sample to see diet tips</li>
+                    <li className="text-muted-foreground/40 text-sm text-center py-8 font-mono uppercase tracking-widest">
+                      Analyse a sample to see diet tips
+                    </li>
                   )}
                 </ul>
               </div>
             </motion.div>
           </div>
 
-          {/* Nav arrows */}
-          {isPoop && (
-            <div className="flex justify-between items-center px-6 py-3 border-t border-border/50 flex-shrink-0">
-              <Button variant="ghost" size="sm" className="text-muted-foreground font-mono text-xs uppercase gap-1"
-                disabled={activeSlide === 0} onClick={() => setActiveSlide(0)}>
-                <ChevronLeft className="w-3 h-3" /> Results
-              </Button>
-              <Button variant="ghost" size="sm" className="text-muted-foreground font-mono text-xs uppercase gap-1"
-                disabled={activeSlide === 1} onClick={() => setActiveSlide(1)}>
-                Diet Tips <ChevronRight className="w-3 h-3" />
-              </Button>
+          {/* Nav */}
+          {isPoop && summary && (
+            <div className="flex items-center justify-between px-6 py-3 border-t border-border/50 flex-shrink-0">
+              {activeSlide === 1 ? (
+                <Button variant="ghost" size="sm" className="font-mono text-xs uppercase text-muted-foreground gap-1.5 hover:text-foreground"
+                  onClick={() => setActiveSlide(0)}>
+                  <ChevronLeft className="w-3.5 h-3.5" /> Results
+                </Button>
+              ) : (
+                <div />
+              )}
+              {activeSlide === 0 ? (
+                <Button variant="outline" size="sm"
+                  className="font-mono text-xs uppercase gap-1.5 border-amber-500/30 text-amber-400 hover:border-amber-500 hover:bg-amber-500/10"
+                  onClick={() => setActiveSlide(1)}>
+                  Diet Tips <ChevronRight className="w-3.5 h-3.5" />
+                </Button>
+              ) : (
+                <div />
+              )}
             </div>
           )}
         </div>
       </div>
-
-      {/* Swipe hint popup */}
-      <AnimatePresence>
-        {showSwipeHint && (
-          <motion.div
-            key="swipe-hint"
-            initial={{ opacity: 0, y: 16, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.92 }}
-            transition={{ type: "spring", stiffness: 300, damping: 24 }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-black rounded-full px-5 py-2.5 shadow-xl flex items-center gap-2 text-sm font-semibold pointer-events-none"
-          >
-            <motion.span animate={{ x: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 0.8 }}>←</motion.span>
-            Swipe left for diet tips
-            <motion.span animate={{ x: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: 0.1 }}>←</motion.span>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Modals */}
       {modalState !== "closed" && (
@@ -498,7 +483,8 @@ export default function Home() {
                 onClick={() => { setModalState("closed"); setTimeout(() => fileInputRef.current?.click(), 50); }}>
                 <UploadCloud className="w-5 h-5 mr-2" />Upload from Files
               </Button>
-              <Button size="lg" variant="secondary" className="h-14 w-full font-mono uppercase border border-border hover:border-amber-500/50" onClick={openCamera}>
+              <Button size="lg" variant="secondary" className="h-14 w-full font-mono uppercase border border-border hover:border-amber-500/50"
+                onClick={openCamera}>
                 <Camera className="w-5 h-5 mr-2" />Take a Photo
               </Button>
             </div>
@@ -513,14 +499,15 @@ export default function Home() {
               <div className="relative bg-black aspect-video">
                 {cameraError
                   ? <div className="absolute inset-0 flex flex-col items-center justify-center p-6 gap-3">
-                    <p className="text-destructive text-sm">{cameraError}</p>
+                    <p className="text-destructive text-sm text-center">{cameraError}</p>
                     <Button variant="outline" size="sm" onClick={openCamera}>Try Again</Button>
                   </div>
                   : <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />}
               </div>
               <div className="flex gap-3 p-5">
                 <Button variant="ghost" className="flex-1 font-mono uppercase text-muted-foreground" onClick={closeModal}>Cancel</Button>
-                <Button size="lg" className="flex-1 font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black" disabled={!!cameraError} onClick={capturePhoto}>
+                <Button size="lg" className="flex-1 font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
+                  disabled={!!cameraError} onClick={capturePhoto}>
                   <Camera className="w-4 h-4 mr-2" />Capture
                 </Button>
               </div>
@@ -537,19 +524,27 @@ export default function Home() {
                 <img src={capturedDataUrl} alt="captured" className="w-full h-full object-cover" />
               </div>
               <div className="p-5 flex flex-col gap-3">
-                <Button size="lg" className="w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black" onClick={useCapturedPhoto}>
+                <Button size="lg" className="w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
+                  onClick={useCapturedPhoto}>
                   <Check className="w-4 h-4 mr-2" />Use This Photo
                 </Button>
                 <div className="flex gap-3">
-                  <Button variant="secondary" className="flex-1 font-mono uppercase text-sm" onClick={() => { setCapturedDataUrl(null); openCamera(); }}>
+                  <Button variant="secondary" className="flex-1 font-mono uppercase text-sm"
+                    onClick={() => { setCapturedDataUrl(null); openCamera(); }}>
                     <RefreshCw className="w-4 h-4 mr-2" />Retake
                   </Button>
                   <Button variant="outline" className="flex-1 font-mono uppercase text-sm border-border hover:border-amber-500/50"
-                    onClick={() => { if (!capturedDataUrl) return; const a = document.createElement("a"); a.href = capturedDataUrl; a.download = `photo-${Date.now()}.jpg`; a.click(); }}>
+                    onClick={() => {
+                      if (!capturedDataUrl) return;
+                      const a = document.createElement("a"); a.href = capturedDataUrl;
+                      a.download = `photo-${Date.now()}.jpg`; a.click();
+                    }}>
                     <Download className="w-4 h-4 mr-2" />Save
                   </Button>
                 </div>
-                <Button variant="ghost" className="w-full text-muted-foreground font-mono text-xs uppercase" onClick={closeModal}>Discard</Button>
+                <Button variant="ghost" className="w-full text-muted-foreground font-mono text-xs uppercase" onClick={closeModal}>
+                  Discard
+                </Button>
               </div>
             </div>
           )}

@@ -1,3 +1,4 @@
+// ── Scan history ───────────────────────────────────────────────────────────
 export interface ScanRecord {
   id: string;
   date: string;
@@ -17,9 +18,27 @@ export interface Goal {
   notes?: string;
 }
 
+// ── App settings ───────────────────────────────────────────────────────────
+export interface AppSettings {
+  theme: "dark" | "light";
+  background: "default" | "midnight" | "warm" | "forest" | "ocean";
+  accountName: string;
+  accountEmail: string;
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  theme: "dark",
+  background: "default",
+  accountName: "",
+  accountEmail: "",
+};
+
+// ── Storage keys ───────────────────────────────────────────────────────────
 const SCANS_KEY = "bristol-scout:scans";
 const GOALS_KEY = "bristol-scout:goals";
+const SETTINGS_KEY = "bristol-scout:settings";
 
+// ── Scan functions ─────────────────────────────────────────────────────────
 export function getScans(): ScanRecord[] {
   try { return JSON.parse(localStorage.getItem(SCANS_KEY) ?? "[]"); }
   catch { return []; }
@@ -31,6 +50,11 @@ export function addScan(scan: Omit<ScanRecord, "id">): void {
   localStorage.setItem(SCANS_KEY, JSON.stringify(scans.slice(0, 365)));
 }
 
+export function clearScans(): void {
+  localStorage.removeItem(SCANS_KEY);
+}
+
+// ── Goal functions ─────────────────────────────────────────────────────────
 export function getGoals(): Goal[] {
   try { return JSON.parse(localStorage.getItem(GOALS_KEY) ?? "[]"); }
   catch { return []; }
@@ -40,6 +64,38 @@ export function saveGoals(goals: Goal[]): void {
   localStorage.setItem(GOALS_KEY, JSON.stringify(goals));
 }
 
+export function clearGoals(): void {
+  localStorage.removeItem(GOALS_KEY);
+}
+
+// ── Settings functions ─────────────────────────────────────────────────────
+export function getSettings(): AppSettings {
+  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") }; }
+  catch { return { ...DEFAULT_SETTINGS }; }
+}
+
+export function saveSettings(s: AppSettings): void {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+
+export function applySettingsToDOM(s: AppSettings): void {
+  const root = document.documentElement;
+  if (s.theme === "light") {
+    root.classList.add("light");
+    root.classList.remove("dark");
+    root.removeAttribute("data-bg");
+  } else {
+    root.classList.remove("light");
+    root.classList.add("dark");
+    if (s.background === "default") {
+      root.removeAttribute("data-bg");
+    } else {
+      root.setAttribute("data-bg", s.background);
+    }
+  }
+}
+
+// ── Bristol helpers ────────────────────────────────────────────────────────
 export function rankColor(rank: number): string {
   if (rank <= 2) return "#ef4444";
   if (rank === 3) return "#84cc16";
@@ -48,64 +104,64 @@ export function rankColor(rank: number): string {
   return "#ef4444";
 }
 
-export const BRISTOL_INFO: Record<number, { label: string; health: string; emoji: string }> = {
-  1: { label: "Type 1", health: "Severe constipation", emoji: "🪨" },
-  2: { label: "Type 2", health: "Mild constipation",  emoji: "🟤" },
-  3: { label: "Type 3", health: "Normal",             emoji: "✅" },
-  4: { label: "Type 4", health: "Ideal & healthy",    emoji: "⭐" },
-  5: { label: "Type 5", health: "Lacking fibre",      emoji: "⚠️" },
-  6: { label: "Type 6", health: "Mild diarrhoea",     emoji: "🌊" },
-  7: { label: "Type 7", health: "Severe diarrhoea",   emoji: "💧" },
+export const BRISTOL_INFO: Record<number, { label: string; health: string }> = {
+  1: { label: "Type 1", health: "Severe constipation" },
+  2: { label: "Type 2", health: "Mild constipation" },
+  3: { label: "Type 3", health: "Normal" },
+  4: { label: "Type 4", health: "Ideal" },
+  5: { label: "Type 5", health: "Lacking fibre" },
+  6: { label: "Type 6", health: "Mild diarrhoea" },
+  7: { label: "Type 7", health: "Severe diarrhoea" },
 };
 
 export const FALLBACK_DIET: Record<number, string[]> = {
   1: [
-    "💧 Drink at least 8 glasses of water daily — dehydration hardens stool",
-    "🥝 Eat kiwi or prunes — natural laxatives rich in sorbitol",
-    "🌾 Add 25–30 g of fibre from whole grains, legumes, and vegetables",
-    "🚶 Walk 30 minutes daily to stimulate bowel motility",
-    "🚫 Avoid processed foods, white bread, and cheese",
+    "Drink at least 8 glasses of water a day — dehydration is the most common cause of hard stools",
+    "Add kiwi or prunes to your daily routine — they contain natural compounds that soften stool",
+    "Swap refined carbs for whole grains, legumes, and vegetables to reach 25–30 g of fibre daily",
+    "A 30-minute walk each day stimulates bowel movement more than most people expect",
+    "Cut back on cheese, white bread, and processed foods while your gut recovers",
   ],
   2: [
-    "💧 Increase fluid intake to 2–3 litres per day",
-    "🥦 Add leafy greens (spinach, kale) to every meal",
-    "🍎 Include high-fibre fruits: apples, pears, and berries with skin",
-    "🍋 Try warm water with lemon each morning",
-    "🚫 Reduce cheese, red meat, and fast food",
+    "Increase your fluid intake gradually to 2–3 litres per day",
+    "Add leafy greens like spinach or kale to at least one meal a day",
+    "High-fibre fruits — apples, pears, and berries with the skin on — make a real difference",
+    "Warm water with lemon first thing in the morning can gently stimulate your bowels",
+    "Reduce cheese, red meat, and takeaway food until things improve",
   ],
   3: [
-    "💧 Slightly increase water intake throughout the day",
-    "🥛 Add a daily probiotic (yoghurt, kefir) to support gut flora",
-    "🥦 Include plenty of colourful vegetables for extra fibre",
-    "🏃 Keep up regular physical activity",
-    "🕐 Maintain a consistent meal schedule",
+    "You're close to ideal — bumping your water intake slightly should get you there",
+    "A daily probiotic like yoghurt or kefir helps maintain healthy gut bacteria",
+    "Colourful vegetables at every meal keep your fibre intake consistent",
+    "Regular movement throughout the day keeps bowel transit time on track",
+    "A consistent meal schedule trains your gut to work more predictably",
   ],
   4: [
-    "⭐ Perfect result — keep up your current balanced diet!",
-    "💧 Maintain hydration: 6–8 glasses of water daily",
-    "🥗 Continue eating a variety of fruits and vegetables",
-    "🏃 Keep up regular exercise and stress management",
-    "📊 Track your diet to keep yourself in this ideal range",
+    "This is the target — keep doing what you're doing",
+    "Maintain 6–8 glasses of water daily to stay here consistently",
+    "A varied diet with plenty of fruits, vegetables, and whole grains keeps your gut balanced",
+    "Regular exercise and good sleep are just as important as what you eat",
+    "Keep a rough mental note of what you ate this week — it's working",
   ],
   5: [
-    "🌾 Gradually increase fibre intake — don't do it too fast",
-    "🍞 Swap refined grains for whole grain bread, rice, and pasta",
-    "🫘 Add lentils, chickpeas, or black beans to your meals",
-    "🍎 Eat the skin of fruits and vegetables",
-    "💧 Drink more water as you increase fibre",
+    "Your diet is low in fibre right now — add it gradually to avoid bloating",
+    "Swap white rice and white bread for their whole grain versions",
+    "Lentils, chickpeas, or black beans a few times a week make a significant difference",
+    "Eat the skin of fruits and vegetables wherever possible — that is where the fibre is",
+    "Increase water alongside fibre or things can temporarily get worse",
   ],
   6: [
-    "🍌 Follow the BRAT diet: Bananas, Rice, Applesauce, Toast",
-    "💧 Stay hydrated with water and electrolyte drinks",
-    "🚫 Avoid dairy, spicy food, and fatty/fried foods temporarily",
-    "🥛 Try probiotic foods once symptoms ease — yoghurt, kefir",
-    "🛌 Rest and avoid strenuous exercise until resolved",
+    "Stick to easy-to-digest foods for now — bananas, white rice, applesauce, and plain toast work well",
+    "Stay hydrated with water and electrolyte drinks, avoiding sugary versions",
+    "Skip dairy, spicy food, and fatty meals until your gut settles",
+    "Once symptoms ease, reintroduce probiotic foods like yoghurt or kefir",
+    "Rest and avoid intense exercise while your digestive system recovers",
   ],
   7: [
-    "🏥 Seek medical advice if this persists for more than 2 days",
-    "🧂 Use oral rehydration salts to replace lost electrolytes",
-    "🍌 Stick to the BRAT diet: Bananas, Rice, Applesauce, Toast",
-    "🚫 Avoid caffeine, alcohol, dairy, and spicy foods",
-    "🔍 Identify triggers: new foods, medications, travel, stress",
+    "See a doctor if this continues for more than 48 hours, especially if there is pain or blood",
+    "Oral rehydration salts are more effective than plain water for replacing lost electrolytes",
+    "Stick to the BRAT approach — bananas, rice, applesauce, and toast",
+    "Avoid caffeine, alcohol, dairy, and spicy food entirely until fully resolved",
+    "Once you feel better, start with plain probiotic foods to restore gut bacteria",
   ],
 };

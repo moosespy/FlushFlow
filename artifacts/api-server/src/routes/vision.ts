@@ -7,28 +7,33 @@ const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 
-const ANALYSIS_PROMPT = `You are a clinical stool analysis AI. Your first job is to determine whether the image contains a human or animal stool/poop sample.
+const ANALYSIS_PROMPT = `You are an expert gut health advisor. Look at the image and decide: is this a stool sample?
 
-STEP 1 — Is this a stool sample?
-Look carefully at the image. A stool sample is organic fecal matter. If the image shows anything else (a chair, food, dirt, a person, an animal that is not producing stool, etc.), it is NOT a stool sample.
-
-STEP 2 — If NOT a stool sample:
-Respond with ONLY this JSON (no markdown, no code fences):
+If NOT a stool sample, respond with ONLY this JSON:
 {"isPoop": false, "description": "<one sentence describing what the image actually shows>"}
 
-STEP 3 — If it IS a stool sample, classify using the Bristol Stool Scale:
-- Type 1: Separate hard lumps like nuts — severe constipation
-- Type 2: Sausage-shaped but lumpy — mild constipation
-- Type 3: Like a sausage with cracks on the surface — normal
-- Type 4: Smooth sausage or snake shape — ideal and healthy
-- Type 5: Soft blobs with clear edges — lacking fibre
-- Type 6: Fluffy, mushy pieces with ragged edges — mild diarrhoea
-- Type 7: Entirely watery with no solid pieces — severe diarrhoea
+If it IS a stool sample, classify it precisely using the Bristol Stool Scale:
 
-Then respond with ONLY this JSON (no markdown, no code fences):
-{"isPoop": true, "rank": <integer 1-7>, "description": "<2-3 engaging sentences about the sample, its Bristol type, and what it indicates about gut health>", "dietaryAdvice": ["<actionable tip 1>", "<actionable tip 2>", "<actionable tip 3>", "<actionable tip 4>", "<actionable tip 5>"]}
+Type 1 — Separate hard lumps, like small stones or pellets. Very difficult to pass.
+Type 2 — Sausage-shaped but lumpy and hard throughout.
+Type 3 — Sausage-shaped with cracks on the surface.
+Type 4 — Smooth, soft sausage or snake shape. This is the ideal.
+Type 5 — Soft blobs with defined edges. Still has clear shape.
+Type 6 — Fluffy, ragged, mushy pieces. Some form but no defined shape.
+Type 7 — Entirely liquid or watery. No solid pieces at all. Think thin soup, curry sauce, or pourable liquid. If it flows and has no structure, it is Type 7 — not Type 6.
 
-Make dietary advice specific to the Bristol type and genuinely useful.`;
+Write a summary with exactly two short paragraphs. Do not label them. Do not use brackets, step numbers, hashtags, or formal structure.
+
+Paragraph 1: What is causing this type of stool right now. Cover diet, hydration, gut bacteria, stress, or other lifestyle factors that lead to this pattern. Be specific to this Bristol type. Keep it natural and direct.
+
+Paragraph 2: What to eat and do to improve. Name specific foods and habits. Write it as natural, friendly advice — not a list, just plain sentences.
+
+Keep the entire summary under 110 words. Conversational tone, like a knowledgeable friend.
+
+Also provide five short diet tips as plain text strings — no emoji, no numbering, no bullet characters.
+
+Respond with ONLY this JSON (no markdown, no code fences):
+{"isPoop": true, "rank": <1-7>, "description": "<paragraph 1>\\n\\n<paragraph 2>", "dietaryAdvice": ["<tip 1>", "<tip 2>", "<tip 3>", "<tip 4>", "<tip 5>"]}`;
 
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
@@ -81,16 +86,16 @@ router.post("/vision/analyze", async (req, res) => {
     const jsonStr = rawContent.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
     try {
-      const parsed = JSON.parse(jsonStr) as {
+      const ai = JSON.parse(jsonStr) as {
         isPoop?: unknown;
         rank?: unknown;
         description?: unknown;
         dietaryAdvice?: unknown;
       };
 
-      const isPoop = Boolean(parsed.isPoop);
-      const summary = typeof parsed.description === "string" && parsed.description.trim()
-        ? parsed.description.trim()
+      const isPoop = Boolean(ai.isPoop);
+      const summary = typeof ai.description === "string" && ai.description.trim()
+        ? ai.description.trim()
         : rawContent;
 
       if (!isPoop) {
@@ -98,10 +103,10 @@ router.post("/vision/analyze", async (req, res) => {
         return res.json({ isPoop: false, summary });
       }
 
-      const rank = Number(parsed.rank);
+      const rank = Number(ai.rank);
       const bristolRank = Number.isInteger(rank) && rank >= 1 && rank <= 7 ? rank : 4;
-      const dietaryAdvice = Array.isArray(parsed.dietaryAdvice)
-        ? (parsed.dietaryAdvice as unknown[]).filter((x): x is string => typeof x === "string")
+      const dietaryAdvice = Array.isArray(ai.dietaryAdvice)
+        ? (ai.dietaryAdvice as unknown[]).filter((x): x is string => typeof x === "string")
         : [];
 
       req.log.info({ model: GROQ_VISION_MODEL, bristolRank }, "Bristol analysis succeeded");
@@ -150,8 +155,8 @@ router.post("/vision/speak", async (req, res) => {
     if (!elevenLabsRes.ok) {
       const errorText = await elevenLabsRes.text();
       req.log.error({ status: elevenLabsRes.status, body: errorText }, "ElevenLabs TTS failed");
-      if (elevenLabsRes.status === 401) return res.status(500).json({ error: "Invalid ElevenLabs API key — please update it in Secrets" });
-      if (elevenLabsRes.status === 422) return res.status(500).json({ error: "Voice ID not found — please verify the voice ID is correct" });
+      if (elevenLabsRes.status === 401) return res.status(500).json({ error: "Invalid ElevenLabs API key" });
+      if (elevenLabsRes.status === 422) return res.status(500).json({ error: "Voice ID not found" });
       return res.status(500).json({ error: "Text-to-speech failed — please try again" });
     }
 
