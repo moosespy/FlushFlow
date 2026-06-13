@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Image Vision & Speaker"
+version = "1.0.0"
+id = "artifacts/vision-speaker"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21102
+
+[services.development]
+run = "pnpm --filter @workspace/vision-speaker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/vision-speaker", "run", "build" ]
+publicDir = "artifacts/vision-speaker/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21102"
+BASE_PATH = "/"
