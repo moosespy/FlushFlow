@@ -38,7 +38,10 @@ router.post("/vision/analyze", async (req, res) => {
     return res.status(500).json({ error: "Gemini API key is not configured" });
   }
 
-  const ai = new GoogleGenAI({ apiKey: geminiKey });
+  const ai = new GoogleGenAI({
+    apiKey: geminiKey,
+    httpOptions: { apiVersion: "v1" },
+  });
 
   let lastErr: unknown = null;
 
