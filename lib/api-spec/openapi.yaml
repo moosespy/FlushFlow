@@ -114,16 +114,24 @@ components:
 
     AnalysisResult:
       type: object
-      required: [summary, bristolRank]
+      required: [summary, isPoop]
       properties:
         summary:
           type: string
-          description: AI-generated text description of the stool sample
+          description: AI-generated text description
+        isPoop:
+          type: boolean
+          description: Whether the image was identified as a stool sample
         bristolRank:
           type: integer
           minimum: 1
           maximum: 7
-          description: Bristol Stool Scale classification (1-7)
+          description: Bristol Stool Scale classification (1-7), only present when isPoop is true
+        dietaryAdvice:
+          type: array
+          items:
+            type: string
+          description: Personalised dietary advice bullet points, only present when isPoop is true
 
     SpeechInput:
       type: object

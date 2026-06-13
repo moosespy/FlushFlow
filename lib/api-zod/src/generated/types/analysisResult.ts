@@ -7,12 +7,16 @@
  */
 
 export interface AnalysisResult {
-  /** AI-generated text description of the stool sample */
+  /** AI-generated text description */
   summary: string;
+  /** Whether the image was identified as a stool sample */
+  isPoop: boolean;
   /**
-     * Bristol Stool Scale classification (1-7)
+     * Bristol Stool Scale classification (1-7), only present when isPoop is true
      * @minimum 1
      * @maximum 7
      */
-  bristolRank: number;
+  bristolRank?: number;
+  /** Personalised dietary advice bullet points, only present when isPoop is true */
+  dietaryAdvice?: string[];
 }

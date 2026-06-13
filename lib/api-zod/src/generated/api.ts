@@ -31,8 +31,10 @@ export const analyzeImageResponseBristolRankMax = 7;
 
 
 export const AnalyzeImageResponse = zod.object({
-  "summary": zod.string().describe('AI-generated text description of the stool sample'),
-  "bristolRank": zod.number().min(1).max(analyzeImageResponseBristolRankMax).describe('Bristol Stool Scale classification (1-7)')
+  "summary": zod.string().describe('AI-generated text description'),
+  "isPoop": zod.boolean().describe('Whether the image was identified as a stool sample'),
+  "bristolRank": zod.number().min(1).max(analyzeImageResponseBristolRankMax).optional().describe('Bristol Stool Scale classification (1-7), only present when isPoop is true'),
+  "dietaryAdvice": zod.array(zod.string()).optional().describe('Personalised dietary advice bullet points, only present when isPoop is true')
 })
 
 
