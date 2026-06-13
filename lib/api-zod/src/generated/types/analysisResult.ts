@@ -7,6 +7,12 @@
  */
 
 export interface AnalysisResult {
-  /** AI-generated text description of the image */
+  /** AI-generated text description of the stool sample */
   summary: string;
+  /**
+     * Bristol Stool Scale classification (1-7)
+     * @minimum 1
+     * @maximum 7
+     */
+  bristolRank: number;
 }

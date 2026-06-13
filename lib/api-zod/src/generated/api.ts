@@ -26,8 +26,13 @@ export const AnalyzeImageBody = zod.object({
   "mimeType": zod.string().describe('MIME type of the image (e.g. image\/jpeg, image\/png)')
 })
 
+export const analyzeImageResponseBristolRankMax = 7;
+
+
+
 export const AnalyzeImageResponse = zod.object({
-  "summary": zod.string().describe('AI-generated text description of the image')
+  "summary": zod.string().describe('AI-generated text description of the stool sample'),
+  "bristolRank": zod.number().min(1).max(analyzeImageResponseBristolRankMax).describe('Bristol Stool Scale classification (1-7)')
 })
 
 

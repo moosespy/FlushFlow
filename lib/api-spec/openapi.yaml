@@ -114,11 +114,16 @@ components:
 
     AnalysisResult:
       type: object
-      required: [summary]
+      required: [summary, bristolRank]
       properties:
         summary:
           type: string
-          description: AI-generated text description of the image
+          description: AI-generated text description of the stool sample
+        bristolRank:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Bristol Stool Scale classification (1-7)
 
     SpeechInput:
       type: object

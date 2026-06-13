@@ -21,6 +21,22 @@ router.post("/vision/analyze", async (req, res) => {
   }
 
   try {
+    const BRISTOL_PROMPT = `You are a clinical stool analysis AI. Examine the image and classify it using the Bristol Stool Scale.
+
+Bristol Stool Scale reference:
+- Type 1: Separate hard lumps like nuts — severe constipation
+- Type 2: Sausage-shaped but lumpy — mild constipation
+- Type 3: Like a sausage with cracks on the surface — normal
+- Type 4: Smooth sausage or snake shape — ideal and healthy
+- Type 5: Soft blobs with clear edges — lacking fibre
+- Type 6: Fluffy, mushy pieces with ragged edges — mild diarrhoea
+- Type 7: Entirely watery with no solid pieces — severe diarrhoea
+
+If the image does not appear to be a stool sample, do your best to assign the closest Bristol type based on the texture and consistency you observe, or use type 4 as a default.
+
+Respond with ONLY a raw JSON object — no markdown, no code fences, no explanation outside the JSON:
+{"rank": <integer 1-7>, "description": "<2-3 engaging sentences describing the sample, its Bristol type, what it suggests about gut health, and any observations. Make it informative but approachable."}`;
+
     const groqRes = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
@@ -35,25 +51,20 @@ router.post("/vision/analyze", async (req, res) => {
             content: [
               {
                 type: "image_url",
-                image_url: {
-                  url: `data:${mimeType};base64,${imageBase64}`,
-                },
+                image_url: { url: `data:${mimeType};base64,${imageBase64}` },
               },
-              {
-                type: "text",
-                text: "Please describe this image in detail. Provide a clear, thorough summary of what you see — the subjects, setting, colors, mood, and any notable elements. Write it as a flowing, natural paragraph suitable to be read aloud.",
-              },
+              { type: "text", text: BRISTOL_PROMPT },
             ],
           },
         ],
-        max_tokens: 1024,
+        max_tokens: 512,
+        temperature: 0.3,
       }),
     });
 
     if (!groqRes.ok) {
       const errorText = await groqRes.text();
       req.log.error({ status: groqRes.status, body: errorText }, "Groq vision API failed");
-
       if (groqRes.status === 401) {
         return res.status(500).json({ error: "Invalid Groq API key — please update it in Secrets" });
       }
@@ -66,14 +77,34 @@ router.post("/vision/analyze", async (req, res) => {
     const data = (await groqRes.json()) as {
       choices?: { message?: { content?: string } }[];
     };
-    const summary = data.choices?.[0]?.message?.content;
+    const rawContent = data.choices?.[0]?.message?.content?.trim();
 
-    if (!summary) {
+    if (!rawContent) {
       return res.status(500).json({ error: "AI returned an empty response — please try again" });
     }
 
-    req.log.info({ model: GROQ_VISION_MODEL }, "Groq vision analysis succeeded");
-    return res.json({ summary });
+    // Strip any accidental markdown fences
+    const jsonStr = rawContent.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+
+    let bristolRank = 4;
+    let summary = rawContent;
+
+    try {
+      const parsed = JSON.parse(jsonStr) as { rank?: unknown; description?: unknown };
+      const rank = Number(parsed.rank);
+      if (Number.isInteger(rank) && rank >= 1 && rank <= 7) bristolRank = rank;
+      if (typeof parsed.description === "string" && parsed.description.trim()) {
+        summary = parsed.description.trim();
+      }
+    } catch {
+      // Fallback: try to extract rank from raw text
+      const rankMatch = rawContent.match(/\b([1-7])\b/);
+      if (rankMatch) bristolRank = Number(rankMatch[1]);
+      req.log.warn({ rawContent }, "Failed to parse Bristol JSON, using fallback");
+    }
+
+    req.log.info({ model: GROQ_VISION_MODEL, bristolRank }, "Groq Bristol analysis succeeded");
+    return res.json({ summary, bristolRank });
   } catch (err) {
     req.log.error({ err }, "Groq vision analysis failed");
     return res.status(500).json({ error: "Image analysis failed — please try again" });
