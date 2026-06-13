@@ -7,11 +7,13 @@ const router = Router();
 const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
 
 // Models tried in order — stops at first success
+// Use explicit version suffixes; -latest aliases are not supported in v1/v1beta
 const GEMINI_MODELS = [
   "gemini-2.0-flash",
-  "gemini-1.5-flash-latest",
-  "gemini-1.5-flash-8b",
-  "gemini-1.5-pro-latest",
+  "gemini-1.5-flash-002",
+  "gemini-1.5-flash-001",
+  "gemini-1.5-flash-8b-001",
+  "gemini-1.5-pro-002",
 ];
 
 function isQuotaOrAvailabilityError(err: unknown): boolean {
