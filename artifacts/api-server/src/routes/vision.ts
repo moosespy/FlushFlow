@@ -1,14 +1,29 @@
 import { Router } from "express";
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import { AnalyzeImageBody, SpeakTextBody } from "@workspace/api-zod";
 
 const router = Router();
 
-function makeOpenAIClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-}
-
 const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
+
+// Models tried in order — stops at first success
+const GEMINI_MODELS = [
+  "gemini-2.0-flash",
+  "gemini-1.5-flash-latest",
+  "gemini-1.5-flash-8b",
+  "gemini-1.5-pro-latest",
+];
+
+function isQuotaOrAvailabilityError(err: unknown): boolean {
+  const msg = String(err instanceof Error ? err.message : err).toLowerCase();
+  return (
+    msg.includes("quota") ||
+    msg.includes("429") ||
+    msg.includes("not found") ||
+    msg.includes("rate") ||
+    msg.includes("resource_exhausted")
+  );
+}
 
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
@@ -18,56 +33,61 @@ router.post("/vision/analyze", async (req, res) => {
 
   const { imageBase64, mimeType } = parsed.data;
 
-  if (!process.env.OPENAI_API_KEY) {
-    return res.status(500).json({ error: "OpenAI API key is not configured" });
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!geminiKey) {
+    return res.status(500).json({ error: "Gemini API key is not configured" });
   }
 
-  const openai = makeOpenAIClient();
+  const ai = new GoogleGenAI({ apiKey: geminiKey });
 
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_tokens: 1024,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:${mimeType};base64,${imageBase64}`,
-                detail: "high",
+  let lastErr: unknown = null;
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const result = await ai.models.generateContent({
+        model: modelName,
+        contents: [
+          {
+            parts: [
+              {
+                inlineData: { data: imageBase64, mimeType },
               },
-            },
-            {
-              type: "text",
-              text: "Please describe this image in detail. Provide a clear, thorough summary of what you see — the subjects, setting, colors, mood, and any notable elements. Write it as a flowing, natural paragraph suitable to be read aloud.",
-            },
-          ],
-        },
-      ],
-    });
+              {
+                text: "Please describe this image in detail. Provide a clear, thorough summary of what you see — the subjects, setting, colors, mood, and any notable elements. Write it as a flowing, natural paragraph suitable to be read aloud.",
+              },
+            ],
+          },
+        ],
+      });
 
-    const summary =
-      response.choices[0]?.message?.content ??
-      "Unable to generate a description for this image.";
-
-    return res.json({ summary });
-  } catch (err: unknown) {
-    req.log.error({ err }, "OpenAI vision analysis failed");
-
-    if (err && typeof err === "object" && "status" in err) {
-      const apiErr = err as { status: number; code?: string; message?: string };
-      if (apiErr.status === 401 || apiErr.code === "invalid_api_key") {
-        return res.status(500).json({ error: "Invalid OpenAI API key — please update it in Secrets" });
+      const summary = result.text;
+      if (!summary) {
+        return res.status(500).json({ error: "AI returned an empty response — please try again" });
       }
-      if (apiErr.status === 429) {
-        return res.status(500).json({ error: "OpenAI rate limit reached — please try again shortly" });
+
+      req.log.info({ model: modelName }, "Gemini analysis succeeded");
+      return res.json({ summary });
+    } catch (err) {
+      lastErr = err;
+      if (isQuotaOrAvailabilityError(err)) {
+        req.log.warn({ model: modelName, err }, "Gemini model unavailable, trying next");
+        continue;
       }
+      // Non-quota error — surface it immediately
+      req.log.error({ err }, "Gemini vision analysis failed");
+      const msg = String(err instanceof Error ? err.message : err).toLowerCase();
+      if (msg.includes("api_key") || msg.includes("api key") || msg.includes("403") || msg.includes("invalid")) {
+        return res.status(500).json({ error: "Invalid Gemini API key — please update it in Secrets" });
+      }
+      return res.status(500).json({ error: "Image analysis failed — please try again" });
     }
-
-    return res.status(500).json({ error: "Image analysis failed — please try again" });
   }
+
+  // All models exhausted
+  req.log.error({ lastErr }, "All Gemini models exhausted");
+  return res.status(500).json({
+    error: "Gemini quota exceeded for all available models. Please wait a minute and try again, or add billing at console.cloud.google.com.",
+  });
 });
 
 router.post("/vision/speak", async (req, res) => {
@@ -106,28 +126,21 @@ router.post("/vision/speak", async (req, res) => {
 
     if (!elevenLabsRes.ok) {
       const errorText = await elevenLabsRes.text();
-      req.log.error(
-        { status: elevenLabsRes.status, body: errorText },
-        "ElevenLabs TTS failed",
-      );
-
+      req.log.error({ status: elevenLabsRes.status, body: errorText }, "ElevenLabs TTS failed");
       if (elevenLabsRes.status === 401) {
         return res.status(500).json({ error: "Invalid ElevenLabs API key — please update it in Secrets" });
       }
       if (elevenLabsRes.status === 422) {
-        return res.status(500).json({ error: "Voice ID not found — please check the voice ID is correct" });
+        return res.status(500).json({ error: "Voice ID not found — please verify the voice ID is correct" });
       }
-
-      return res.status(500).json({ error: "Text-to-speech conversion failed — please try again" });
+      return res.status(500).json({ error: "Text-to-speech failed — please try again" });
     }
 
     const audioBuffer = Buffer.from(await elevenLabsRes.arrayBuffer());
-    const audioBase64 = audioBuffer.toString("base64");
-
-    return res.json({ audioBase64, mimeType: "audio/mpeg" });
+    return res.json({ audioBase64: audioBuffer.toString("base64"), mimeType: "audio/mpeg" });
   } catch (err) {
     req.log.error({ err }, "ElevenLabs TTS request failed");
-    return res.status(500).json({ error: "Text-to-speech conversion failed — please try again" });
+    return res.status(500).json({ error: "Text-to-speech failed — please try again" });
   }
 });
 
