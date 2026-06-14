@@ -19,7 +19,7 @@ const pageVariants = {
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -6 },
 };
-const pageTransition = { duration: 0.22, ease: [0.4, 0, 0.2, 1] };
+const pageTransition = { duration: 0.22, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 function BottomNav() {
   const [location, navigate] = useLocation();

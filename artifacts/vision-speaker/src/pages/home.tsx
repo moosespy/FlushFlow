@@ -225,7 +225,7 @@ export default function Home() {
           setAppState("summaryReady");
 
           if (data.isPoop && data.bristolRank) {
-            addScan({ date: new Date().toISOString(), bristolRank: data.bristolRank, summary: data.summary, dietaryAdvice: advice });
+            addScan({ date: new Date().toISOString(), bristolRank: data.bristolRank, summary: data.summary, dietaryAdvice: advice, foodIndicators: data.foodIndicators ?? [] });
             triggerSpeak(data.summary);
           }
         },
@@ -269,10 +269,10 @@ export default function Home() {
           <div>
             <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground flex items-center gap-3">
               <FlaskConical className="w-7 h-7 text-amber-400" />
-              Bristol Scout
+              Flush Flow
             </h1>
             <p className="text-muted-foreground font-mono text-sm uppercase tracking-widest mt-1">
-              Stool Analysis · Bristol Scale
+              Gut Health · Bristol Scale
             </p>
           </div>
 
