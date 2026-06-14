@@ -314,23 +314,61 @@ export default function Impact() {
                   </motion.div>
                 )}
 
-                {/* How it's calculated */}
+                {/* AI explainer */}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
                   className="glass-panel rounded-xl p-4">
-                  <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">How it works</p>
-                  <ul className="space-y-2">
-                    {[
-                      "The AI analyses stool colour, texture, and consistency to detect dietary markers (dark colour → red meat; greasy sheen → fried foods; pale → dairy).",
-                      "Each scan with a detected marker counts as one avoided meal for that food category.",
-                      "CO₂ values: red meat 4.1 kg · dairy 3.2 kg · fried foods 2.8 kg · processed 1.5 kg per serving.",
-                      "Car miles use EPA's 0.4 kg CO₂/mile average. Tree absorption uses 21 kg/tree/year.",
-                    ].map((line, i) => (
-                      <li key={i} className="flex gap-2.5 text-xs text-foreground/70 leading-relaxed">
-                        <span className="flex-shrink-0 w-4 h-4 rounded-full bg-green-500/15 text-green-400 text-[9px] flex items-center justify-center font-bold mt-0.5">{i + 1}</span>
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <HelpCircle className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground">How was this calculated?</span>
+                    </div>
+                    {!explanation && (
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        disabled={loadingExplanation}
+                        onClick={() => fetchExplanation({ data: { foodIndicators: allIndicators, totalCo2, scanCount: qualifyingScans } })}
+                        className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-green-400 border border-green-500/30 hover:border-green-500/60 hover:bg-green-500/10 rounded-lg px-3 py-1.5 transition-all disabled:opacity-50"
+                      >
+                        {loadingExplanation
+                          ? <><Loader2 className="w-3 h-3 animate-spin" />Thinking…</>
+                          : <>Ask AI</>}
+                      </motion.button>
+                    )}
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {explanation ? (
+                      <motion.div
+                        key="explanation"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.35 }}
+                      >
+                        <p className="text-sm text-foreground/80 leading-relaxed">{explanation}</p>
+                        <button
+                          onClick={() => { setExplanation(null); }}
+                          className="mt-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                        >
+                          Ask again
+                        </button>
+                      </motion.div>
+                    ) : !loadingExplanation ? (
+                      <motion.p
+                        key="prompt"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="text-xs text-muted-foreground/50 leading-relaxed"
+                      >
+                        Tap "Ask AI" and I'll give you a plain-English breakdown of exactly how your stool appearance translated into these carbon numbers.
+                      </motion.p>
+                    ) : (
+                      <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 py-2">
+                        <Loader2 className="w-4 h-4 text-green-400 animate-spin" />
+                        <span className="text-xs text-muted-foreground font-mono">Generating your personalised explanation…</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </motion.div>
               </div>
             )}
