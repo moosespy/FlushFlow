@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAnalyzeImage, useSpeakText } from "@workspace/api-client-react";
 import {
   UploadCloud, Camera, Loader2, Play, Pause, RotateCcw,
@@ -469,87 +469,123 @@ export default function Home() {
       </div>
 
       {/* Modals */}
-      {modalState !== "closed" && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={(e) => e.target === e.currentTarget && closeModal()}>
+      <AnimatePresence>
+        {modalState !== "closed" && (
+          <motion.div
+            key="modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4"
+            onClick={(e) => e.target === e.currentTarget && closeModal()}
+          >
+            <AnimatePresence mode="wait">
 
-          {modalState === "picker" && (
-            <div className="glass-panel rounded-2xl p-8 w-full max-w-sm flex flex-col gap-4">
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="text-xl font-semibold">Upload Sample</h2>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
-              </div>
-              <Button size="lg" className="h-14 w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
-                onClick={() => { setModalState("closed"); setTimeout(() => fileInputRef.current?.click(), 50); }}>
-                <UploadCloud className="w-5 h-5 mr-2" />Upload from Files
-              </Button>
-              <Button size="lg" variant="secondary" className="h-14 w-full font-mono uppercase border border-border hover:border-amber-500/50"
-                onClick={openCamera}>
-                <Camera className="w-5 h-5 mr-2" />Take a Photo
-              </Button>
-            </div>
-          )}
-
-          {modalState === "camera" && (
-            <div className="glass-panel rounded-2xl overflow-hidden w-full max-w-xl flex flex-col">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-                <h2 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">Camera</h2>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
-              </div>
-              <div className="relative bg-black aspect-video">
-                {cameraError
-                  ? <div className="absolute inset-0 flex flex-col items-center justify-center p-6 gap-3">
-                    <p className="text-destructive text-sm text-center">{cameraError}</p>
-                    <Button variant="outline" size="sm" onClick={openCamera}>Try Again</Button>
+              {modalState === "picker" && (
+                <motion.div
+                  key="picker"
+                  initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 20 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                  className="glass-panel rounded-t-2xl sm:rounded-2xl p-6 sm:p-8 w-full sm:max-w-sm flex flex-col gap-4"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <h2 className="text-xl font-semibold">Upload Sample</h2>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
                   </div>
-                  : <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />}
-              </div>
-              <div className="flex gap-3 p-5">
-                <Button variant="ghost" className="flex-1 font-mono uppercase text-muted-foreground" onClick={closeModal}>Cancel</Button>
-                <Button size="lg" className="flex-1 font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
-                  disabled={!!cameraError} onClick={capturePhoto}>
-                  <Camera className="w-4 h-4 mr-2" />Capture
-                </Button>
-              </div>
-            </div>
-          )}
+                  <Button size="lg" className="h-14 w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
+                    onClick={() => { setModalState("closed"); setTimeout(() => fileInputRef.current?.click(), 50); }}>
+                    <UploadCloud className="w-5 h-5 mr-2" />Upload from Files
+                  </Button>
+                  <Button size="lg" variant="secondary" className="h-14 w-full font-mono uppercase border border-border hover:border-amber-500/50"
+                    onClick={openCamera}>
+                    <Camera className="w-5 h-5 mr-2" />Take a Photo
+                  </Button>
+                  <div className="pb-safe" />
+                </motion.div>
+              )}
 
-          {modalState === "captured" && capturedDataUrl && (
-            <div className="glass-panel rounded-2xl overflow-hidden w-full max-w-xl flex flex-col">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-                <h2 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">Preview</h2>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
-              </div>
-              <div className="bg-black aspect-video">
-                <img src={capturedDataUrl} alt="captured" className="w-full h-full object-cover" />
-              </div>
-              <div className="p-5 flex flex-col gap-3">
-                <Button size="lg" className="w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
-                  onClick={useCapturedPhoto}>
-                  <Check className="w-4 h-4 mr-2" />Use This Photo
-                </Button>
-                <div className="flex gap-3">
-                  <Button variant="secondary" className="flex-1 font-mono uppercase text-sm"
-                    onClick={() => { setCapturedDataUrl(null); openCamera(); }}>
-                    <RefreshCw className="w-4 h-4 mr-2" />Retake
-                  </Button>
-                  <Button variant="outline" className="flex-1 font-mono uppercase text-sm border-border hover:border-amber-500/50"
-                    onClick={() => {
-                      if (!capturedDataUrl) return;
-                      const a = document.createElement("a"); a.href = capturedDataUrl;
-                      a.download = `photo-${Date.now()}.jpg`; a.click();
-                    }}>
-                    <Download className="w-4 h-4 mr-2" />Save
-                  </Button>
-                </div>
-                <Button variant="ghost" className="w-full text-muted-foreground font-mono text-xs uppercase" onClick={closeModal}>
-                  Discard
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+              {modalState === "camera" && (
+                <motion.div
+                  key="camera"
+                  initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 20 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                  className="glass-panel rounded-t-2xl sm:rounded-2xl overflow-hidden w-full sm:max-w-xl flex flex-col"
+                >
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-border/50 flex-shrink-0">
+                    <h2 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">Camera</h2>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
+                  </div>
+                  <div className="relative bg-black w-full" style={{ aspectRatio: "4/3" }}>
+                    {cameraError
+                      ? <div className="absolute inset-0 flex flex-col items-center justify-center p-6 gap-3">
+                        <p className="text-destructive text-sm text-center">{cameraError}</p>
+                        <Button variant="outline" size="sm" onClick={openCamera}>Try Again</Button>
+                      </div>
+                      : <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />}
+                  </div>
+                  <div className="flex gap-3 p-4 sm:p-5">
+                    <Button variant="ghost" className="flex-1 font-mono uppercase text-muted-foreground" onClick={closeModal}>Cancel</Button>
+                    <Button size="lg" className="flex-1 font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
+                      disabled={!!cameraError} onClick={capturePhoto}>
+                      <Camera className="w-4 h-4 mr-2" />Capture
+                    </Button>
+                  </div>
+                  <div className="pb-safe" />
+                </motion.div>
+              )}
+
+              {modalState === "captured" && capturedDataUrl && (
+                <motion.div
+                  key="captured"
+                  initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 20 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                  className="glass-panel rounded-t-2xl sm:rounded-2xl overflow-hidden w-full sm:max-w-xl flex flex-col"
+                >
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-border/50 flex-shrink-0">
+                    <h2 className="font-mono text-sm uppercase tracking-widest text-muted-foreground">Preview</h2>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeModal}><X className="w-4 h-4" /></Button>
+                  </div>
+                  <div className="bg-black w-full" style={{ aspectRatio: "4/3" }}>
+                    <img src={capturedDataUrl} alt="captured" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="p-4 sm:p-5 flex flex-col gap-3">
+                    <Button size="lg" className="w-full font-mono uppercase bg-amber-500 hover:bg-amber-400 text-black"
+                      onClick={useCapturedPhoto}>
+                      <Check className="w-4 h-4 mr-2" />Use This Photo
+                    </Button>
+                    <div className="flex gap-3">
+                      <Button variant="secondary" className="flex-1 font-mono uppercase text-sm"
+                        onClick={() => { setCapturedDataUrl(null); openCamera(); }}>
+                        <RefreshCw className="w-4 h-4 mr-2" />Retake
+                      </Button>
+                      <Button variant="outline" className="flex-1 font-mono uppercase text-sm border-border hover:border-amber-500/50"
+                        onClick={() => {
+                          if (!capturedDataUrl) return;
+                          const a = document.createElement("a"); a.href = capturedDataUrl;
+                          a.download = `photo-${Date.now()}.jpg`; a.click();
+                        }}>
+                        <Download className="w-4 h-4 mr-2" />Save
+                      </Button>
+                    </div>
+                    <Button variant="ghost" className="w-full text-muted-foreground font-mono text-xs uppercase" onClick={closeModal}>
+                      Discard
+                    </Button>
+                  </div>
+                  <div className="pb-safe" />
+                </motion.div>
+              )}
+
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
