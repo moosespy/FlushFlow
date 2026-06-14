@@ -1,6 +1,6 @@
-# [Project name]
+# FlushFlow
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+FlushFlow is a diagnostic tool that evaluates your stool's physical properties to help you understand, track, and improve your digestive health.
 
 ## Run & Operate
 
