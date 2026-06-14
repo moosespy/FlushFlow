@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { addScan, rankColor, BRISTOL_INFO, FALLBACK_DIET } from "@/lib/storage";
+import { ParticleBurst } from "@/components/ParticleBurst";
 
 // ── Bristol ring ───────────────────────────────────────────────────────────
 const RADIUS = 52;
@@ -249,7 +250,7 @@ export default function Home() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-8 pb-24">
+    <div className="min-h-[100dvh] flex flex-col items-center pt-8 sm:pt-12 p-4 sm:p-8 pb-32">
 
       {/* Ambient glow */}
       <div className="fixed inset-0 pointer-events-none -z-10">
@@ -292,13 +293,13 @@ export default function Home() {
                 </div>
               </div>
             ) : (
-              <button className="flex flex-col items-center justify-center p-6 w-full h-full" onClick={() => setModalState("picker")}>
+              <motion.button whileTap={{ scale: 0.96 }} className="flex flex-col items-center justify-center p-6 w-full h-full" onClick={() => setModalState("picker")}>
                 <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-amber-500/20 transition-all">
                   <UploadCloud className="w-8 h-8 text-muted-foreground group-hover:text-amber-400 transition-colors" />
                 </div>
                 <h3 className="text-lg font-medium mb-1">Upload a Sample</h3>
                 <p className="text-sm text-muted-foreground">Drop here, upload a file, or take a photo</p>
-              </button>
+              </motion.button>
             )}
 
             {appState === "analyzing" && (
@@ -309,14 +310,18 @@ export default function Home() {
             )}
           </div>
 
-          <Button size="lg"
-            className="h-14 font-mono uppercase tracking-wider text-sm bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_24px_-4px_rgba(251,191,36,0.4)]"
-            disabled={appState === "idle" || appState === "analyzing"}
-            onClick={handleAnalyze}>
-            {appState === "analyzing"
-              ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Analyzing…</>
-              : <><FlaskConical className="w-4 h-4 mr-2" />Analyse Sample</>}
-          </Button>
+          <ParticleBurst color="#f59e0b" count={14} className="w-full">
+            <motion.div whileTap={{ scale: appState === "idle" || appState === "analyzing" ? 1 : 0.97 }}>
+              <Button size="lg"
+                className="w-full h-14 font-mono uppercase tracking-wider text-sm bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_24px_-4px_rgba(251,191,36,0.4)] ripple-btn"
+                disabled={appState === "idle" || appState === "analyzing"}
+                onClick={handleAnalyze}>
+                {appState === "analyzing"
+                  ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Analyzing…</>
+                  : <><FlaskConical className="w-4 h-4 mr-2" />Analyse Sample</>}
+              </Button>
+            </motion.div>
+          </ParticleBurst>
         </div>
 
         {/* RIGHT: output panel */}
@@ -389,11 +394,13 @@ export default function Home() {
                   {audioUrl ? (
                     <div className="flex items-center gap-3">
                       <audio ref={audioRef} src={audioUrl} className="hidden" />
+                      <motion.div whileTap={{ scale: 0.85, rotate: 12 }}>
                       <Button variant="outline" size="icon"
                         className="h-11 w-11 rounded-full border-amber-500/30 hover:border-amber-500 hover:bg-amber-500/10 text-amber-400 flex-shrink-0"
                         onClick={togglePlay}>
                         {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                       </Button>
+                      </motion.div>
                       <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                         <div className="h-full bg-amber-400 transition-all duration-100 rounded-full" style={{ width: `${audioProgress}%` }} />
                       </div>
@@ -406,14 +413,16 @@ export default function Home() {
                       </Button>
                     </div>
                   ) : (
+                    <motion.div whileTap={{ scale: 0.97 }} className="w-full">
                     <Button variant="secondary"
-                      className="w-full h-12 font-mono uppercase tracking-wider text-sm text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20"
+                      className="w-full h-12 font-mono uppercase tracking-wider text-sm text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 ripple-btn"
                       disabled={!summary || !isPoop || appState === "speaking"}
                       onClick={() => summary && triggerSpeak(summary)}>
                       {appState === "speaking"
                         ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Synthesizing…</>
                         : <><Volume2 className="w-4 h-4 mr-2" />Read Aloud</>}
                     </Button>
+                    </motion.div>
                   )}
                 </div>
               </div>
@@ -447,19 +456,23 @@ export default function Home() {
           {isPoop && summary && (
             <div className="flex items-center justify-between px-6 py-3 border-t border-border/50 flex-shrink-0">
               {activeSlide === 1 ? (
-                <Button variant="ghost" size="sm" className="font-mono text-xs uppercase text-muted-foreground gap-1.5 hover:text-foreground"
-                  onClick={() => setActiveSlide(0)}>
-                  <ChevronLeft className="w-3.5 h-3.5" /> Results
-                </Button>
+                <motion.div whileTap={{ scale: 0.93 }}>
+                  <Button variant="ghost" size="sm" className="font-mono text-xs uppercase text-muted-foreground gap-1.5 hover:text-foreground"
+                    onClick={() => setActiveSlide(0)}>
+                    <ChevronLeft className="w-3.5 h-3.5" /> Results
+                  </Button>
+                </motion.div>
               ) : (
                 <div />
               )}
               {activeSlide === 0 ? (
-                <Button variant="outline" size="sm"
-                  className="font-mono text-xs uppercase gap-1.5 border-amber-500/30 text-amber-400 hover:border-amber-500 hover:bg-amber-500/10"
-                  onClick={() => setActiveSlide(1)}>
-                  Diet Tips <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
+                <motion.div whileTap={{ scale: 0.93 }}>
+                  <Button variant="outline" size="sm"
+                    className="font-mono text-xs uppercase gap-1.5 border-amber-500/30 text-amber-400 hover:border-amber-500 hover:bg-amber-500/10"
+                    onClick={() => setActiveSlide(1)}>
+                    Diet Tips <ChevronRight className="w-3.5 h-3.5" />
+                  </Button>
+                </motion.div>
               ) : (
                 <div />
               )}

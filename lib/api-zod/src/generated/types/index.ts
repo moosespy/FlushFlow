@@ -8,6 +8,8 @@
 
 export * from './analysisResult';
 export * from './errorResponse';
+export * from './explainImpactInput';
+export * from './explainImpactResult';
 export * from './healthStatus';
 export * from './imageAnalyzeInput';
 export * from './speechInput';

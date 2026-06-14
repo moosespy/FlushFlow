@@ -1,51 +1,58 @@
 import { Router } from "express";
-import { AnalyzeImageBody, SpeakTextBody } from "@workspace/api-zod";
+import { AnalyzeImageBody, SpeakTextBody, ExplainImpactBody } from "@workspace/api-zod";
 
 const router = Router();
 
-const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
+// ── Voice & Model config ─────────────────────────────────────────────────────
+// Voice: "Sarah" - warm, conversational female voice
+const ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+const GROQ_TEXT_MODEL = "llama-3.3-70b-versatile";
 
-const ANALYSIS_PROMPT = `You are an expert gut health advisor with deep knowledge of how diet choices manifest visually in stool characteristics. Look at the image and decide: is this a stool sample?
+// ── Analysis prompt (warm, expressive, human-first) ──────────────────────────
+const ANALYSIS_PROMPT = `You are a warm, caring gut health advisor who speaks to people like a knowledgeable best friend — honest but never clinical.
+
+Look at the image. Is this a stool sample?
 
 If NOT a stool sample, respond with ONLY this JSON:
-{"isPoop": false, "description": "<one sentence describing what the image actually shows>"}
+{"isPoop": false, "description": "<one friendly sentence describing what you actually see>"}
 
-If it IS a stool sample, classify it precisely using the Bristol Stool Scale:
+If it IS a stool sample, classify it using the Bristol Stool Scale:
 
-Type 1 — Separate hard lumps, like small stones or pellets. Very difficult to pass.
+Type 1 — Separate hard lumps, like small stones or pellets.
 Type 2 — Sausage-shaped but lumpy and hard throughout.
 Type 3 — Sausage-shaped with cracks on the surface.
-Type 4 — Smooth, soft sausage or snake shape. This is the ideal.
-Type 5 — Soft blobs with defined edges. Still has clear shape.
-Type 6 — Fluffy, ragged, mushy pieces. Some form but no defined shape.
-Type 7 — Entirely liquid or watery. No solid pieces at all. Think thin soup, curry sauce, or pourable liquid. If it flows and has no structure, it is Type 7 — not Type 6.
+Type 4 — Smooth, soft sausage or snake. This is the goal.
+Type 5 — Soft blobs with defined edges.
+Type 6 — Fluffy, ragged, mushy pieces with no defined shape.
+Type 7 — Entirely liquid, watery. If it flows with no structure, it's Type 7 — not Type 6.
 
-Also examine the visual appearance for dietary indicators:
-- Very dark brown or nearly black colour → indicates "red_meat" (heme iron pigmentation from beef/lamb digestion)
-- Oily sheen, greasy or slick surface texture → indicates "fried_foods" or "processed_foods"
-- Extremely hard, compact, pebble-like → indicates "low_fiber" and often "red_meat" or "processed_foods"
-- Pale tan, clay, or yellowish colour → indicates "high_dairy" (poor bile mixing from excess fat)
-- Soft, mushy, poorly formed with no oily sheen → indicates "processed_foods" (refined carbs, additives)
-- Watery, very loose with urgency pattern → indicates "processed_foods" or "alcohol"
-- Healthy mid-brown, well-formed → no specific indicator needed (healthy diet)
+Also read these visual dietary clues:
+- Very dark brown or nearly black → "red_meat" (heme iron from beef/lamb)
+- Oily sheen, greasy or slick surface → "fried_foods" or "processed_foods"
+- Extremely hard, compact, pebble-like → "low_fiber" and often "red_meat" or "processed_foods"
+- Pale tan, clay, or yellowish → "high_dairy" (fat disrupting bile)
+- Soft, mushy, poorly formed, no oily sheen → "processed_foods"
+- Watery, very loose → "processed_foods" or "alcohol"
+- Healthy mid-brown, well-formed → no indicator needed
 
-Write a summary with exactly two short paragraphs. Do not label them. Do not use brackets, step numbers, hashtags, or formal structure.
+Now write a personal, warm summary in exactly two short paragraphs. No labels. No bullets. No hashtags. No formal medical language.
 
-Paragraph 1: What is causing this type of stool right now. Cover the detected dietary factors (reference specific foods you detected), hydration, and lifestyle. Be specific and direct.
+Paragraph 1 — speak directly, like you're having a real conversation. Start with something like "So from what I'm seeing here..." or "Okay, so your gut is talking to you right now..." or "Looking at this, I can tell your body's been dealing with...". Name the specific foods or habits you detected. Keep it real and a little candid.
 
-Paragraph 2: What to eat and do to improve. Name specific foods and habits. Write it as natural, friendly advice — not a list, just plain sentences.
+Paragraph 2 — give loving, specific advice. Instead of "drink more water", say something like "I'd really love for you to try swapping out that afternoon coffee for a big glass of water — your gut will thank you within days." Be specific, warm, and encouraging. Make them feel capable, not judged.
 
-Keep the entire summary under 120 words. Conversational tone, like a knowledgeable friend.
+Keep the entire summary under 130 words. It should sound like a real human said it, with rhythm and personality.
 
-Also provide five short diet tips as plain text strings — no emoji, no numbering, no bullet characters.
+Also provide five short, punchy diet tips as plain text strings — conversational tone, no emoji, no numbering, no bullet characters. Phrase them as things a friend would actually say.
 
-The foodIndicators array should contain ONLY applicable values from: "red_meat", "processed_foods", "low_fiber", "high_dairy", "fried_foods", "alcohol". Include only what is clearly supported by the visual evidence. Use an empty array if the stool looks healthy.
+The foodIndicators array must contain ONLY applicable values from: "red_meat", "processed_foods", "low_fiber", "high_dairy", "fried_foods", "alcohol". Only include what the visual evidence clearly supports. Empty array if the stool looks healthy.
 
 Respond with ONLY this JSON (no markdown, no code fences):
 {"isPoop": true, "rank": <1-7>, "description": "<paragraph 1>\\n\\n<paragraph 2>", "dietaryAdvice": ["<tip 1>", "<tip 2>", "<tip 3>", "<tip 4>", "<tip 5>"], "foodIndicators": [<detected indicators>]}`;
 
+// ── Analyze image ─────────────────────────────────────────────────────────────
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
   if (!parsed.success) {
@@ -77,8 +84,8 @@ router.post("/vision/analyze", async (req, res) => {
             ],
           },
         ],
-        max_tokens: 600,
-        temperature: 0.2,
+        max_tokens: 650,
+        temperature: 0.35,
       }),
     });
 
@@ -137,6 +144,7 @@ router.post("/vision/analyze", async (req, res) => {
   }
 });
 
+// ── Text to speech ────────────────────────────────────────────────────────────
 router.post("/vision/speak", async (req, res) => {
   const parsed = SpeakTextBody.safeParse(req.body);
   if (!parsed.success) {
@@ -163,7 +171,12 @@ router.post("/vision/speak", async (req, res) => {
         body: JSON.stringify({
           text,
           model_id: "eleven_multilingual_v2",
-          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+          voice_settings: {
+            stability: 0.3,
+            similarity_boost: 0.85,
+            style: 0.5,
+            use_speaker_boost: true,
+          },
         }),
       },
     );
@@ -171,8 +184,8 @@ router.post("/vision/speak", async (req, res) => {
     if (!elevenLabsRes.ok) {
       const errorText = await elevenLabsRes.text();
       req.log.error({ status: elevenLabsRes.status, body: errorText }, "ElevenLabs TTS failed");
-      if (elevenLabsRes.status === 401) return res.status(500).json({ error: "Invalid ElevenLabs API key" });
-      if (elevenLabsRes.status === 422) return res.status(500).json({ error: "Voice ID not found" });
+      if (elevenLabsRes.status === 401) return res.status(500).json({ error: "Invalid ElevenLabs API key — please re-enter it in Secrets" });
+      if (elevenLabsRes.status === 422) return res.status(500).json({ error: "Voice configuration error" });
       return res.status(500).json({ error: "Text-to-speech failed — please try again" });
     }
 
@@ -181,6 +194,71 @@ router.post("/vision/speak", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "ElevenLabs TTS request failed");
     return res.status(500).json({ error: "Text-to-speech failed — please try again" });
+  }
+});
+
+// ── Explain eco impact ────────────────────────────────────────────────────────
+const CO2_LABELS: Record<string, string> = {
+  red_meat:        "red meat (beef/lamb produce ~27 kg CO₂ per kg)",
+  fried_foods:     "fried foods (deep-frying uses high-emission cooking oils plus energy)",
+  high_dairy:      "dairy-heavy meals (cheese and cream are some of the most carbon-dense foods)",
+  processed_foods: "processed / ultra-processed foods (manufacturing, packaging, and refrigeration chains)",
+  low_fiber:       "low-fibre / refined grain meals (intensive monoculture farming footprint)",
+  alcohol:         "alcohol (brewing, fermentation, and global distribution emissions)",
+};
+
+router.post("/vision/explain-impact", async (req, res) => {
+  const parsed = ExplainImpactBody.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid request" });
+  }
+
+  const { foodIndicators, totalCo2, scanCount } = parsed.data;
+
+  const groqKey = process.env.GROQ_API_KEY;
+  if (!groqKey) {
+    return res.status(500).json({ error: "Groq API key not configured" });
+  }
+
+  const detectedList = foodIndicators
+    .map((ind) => CO2_LABELS[ind])
+    .filter(Boolean)
+    .join("; ");
+
+  const prompt = `You are a warm, conversational gut health and sustainability advisor.
+
+The user has completed ${scanCount} gut health scan${scanCount !== 1 ? "s" : ""} and the AI detected these dietary markers from their stool appearance: ${detectedList || "no specific indicators (healthy diet signs)"}.
+
+Based on that, we estimated they saved a total of ${totalCo2.toFixed(1)} kg of CO₂ by being aware of and reducing these foods.
+
+Write a brief, human, first-person explanation (2-3 short sentences) of HOW we arrived at that number. Don't just list the foods — explain the science behind WHY those foods have high carbon footprints, and how the stool appearance tells us about diet. Keep it casual, warm, and surprisingly interesting. No bullet points. No markdown. Just a short, flowing paragraph a real friend would say.`;
+
+  try {
+    const groqRes = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: GROQ_TEXT_MODEL,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 200,
+        temperature: 0.6,
+      }),
+    });
+
+    if (!groqRes.ok) {
+      req.log.error({ status: groqRes.status }, "Groq explain-impact failed");
+      return res.status(500).json({ error: "Could not generate explanation" });
+    }
+
+    const data = (await groqRes.json()) as { choices?: { message?: { content?: string } }[] };
+    const explanation = data.choices?.[0]?.message?.content?.trim() ?? "";
+    return res.json({ explanation });
+  } catch (err) {
+    req.log.error({ err }, "explain-impact request failed");
+    return res.status(500).json({ error: "Could not generate explanation" });
   }
 });
 

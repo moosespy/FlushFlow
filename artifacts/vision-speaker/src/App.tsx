@@ -35,9 +35,11 @@ function BottomNav() {
         {tabs.map((tab) => {
           const active = tab.path === "/" ? location === "/" : location.startsWith(tab.path);
           return (
-            <button
+            <motion.button
               key={tab.path}
               onClick={() => navigate(tab.path)}
+              whileTap={{ scale: 0.84 }}
+              transition={{ type: "spring", stiffness: 500, damping: 28 }}
               className={`flex flex-col items-center gap-1 py-3 flex-1 transition-all duration-200 relative
                 ${active ? "text-amber-400" : "text-muted-foreground hover:text-foreground"}`}
             >
@@ -55,7 +57,7 @@ function BottomNav() {
                 {tab.icon}
               </motion.span>
               <span className="text-[10px] font-mono uppercase tracking-widest">{tab.label}</span>
-            </button>
+            </motion.button>
           );
         })}
       </div>

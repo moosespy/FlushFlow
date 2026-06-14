@@ -53,3 +53,18 @@ export const SpeakTextResponse = zod.object({
 })
 
 
+/**
+ * Given food indicators detected from a scan, return a brief conversational explanation of how the carbon savings were determined
+ * @summary Get a human explanation of eco impact calculation
+ */
+export const ExplainImpactBody = zod.object({
+  "foodIndicators": zod.array(zod.string()).describe('List of detected dietary indicators across all scans'),
+  "totalCo2": zod.number().describe('Total kg CO2 saved'),
+  "scanCount": zod.number().describe('Number of qualifying scans')
+})
+
+export const ExplainImpactResponse = zod.object({
+  "explanation": zod.string().describe('Conversational explanation of how the carbon savings were calculated')
+})
+
+

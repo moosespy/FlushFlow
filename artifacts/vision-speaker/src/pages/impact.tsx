@@ -5,9 +5,10 @@ import {
   ResponsiveContainer, Cell,
 } from "recharts";
 import { format, startOfWeek, parseISO, isAfter, subWeeks } from "date-fns";
-import { Leaf, Zap, Car, TreePine, Flame, UtensilsCrossed } from "lucide-react";
+import { Leaf, Zap, Car, TreePine, Flame, UtensilsCrossed, HelpCircle, Loader2 } from "lucide-react";
 import { getScans, type ScanRecord } from "@/lib/storage";
 import { StrokeBurst } from "@/components/ParticleBurst";
+import { useExplainImpact } from "@workspace/api-client-react";
 
 // ── CO2 constants per avoided meal ────────────────────────────────────
 const CO2_BY_INDICATOR: Record<string, number> = {
@@ -134,6 +135,7 @@ function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload
 // ── Main ──────────────────────────────────────────────────────────────
 export default function Impact() {
   const [revealed, setRevealed] = useState(false);
+  const [explanation, setExplanation] = useState<string | null>(null);
   const scans = useMemo(() => getScans(), []);
   const weeklyData = useMemo(() => buildWeeklyData(scans), [scans]);
   const breakdown = useMemo(() => buildBreakdown(scans), [scans]);
@@ -142,6 +144,11 @@ export default function Impact() {
   const carMilesSaved = totalCo2 / KG_CO2_PER_CAR_MILE;
   const treeDaysSaved = (totalCo2 / KG_CO2_PER_TREE_YEAR) * 365;
   const qualifyingScans = useMemo(() => scans.filter((s) => s.foodIndicators?.length).length, [scans]);
+  const allIndicators = useMemo(() => [...new Set(scans.flatMap((s) => s.foodIndicators ?? []))], [scans]);
+
+  const { mutate: fetchExplanation, isPending: loadingExplanation } = useExplainImpact({
+    mutation: { onSuccess: (d) => setExplanation(d.explanation) },
+  });
 
   const maxBar = Math.max(...weeklyData.map((d) => d.co2Saved), 1);
 

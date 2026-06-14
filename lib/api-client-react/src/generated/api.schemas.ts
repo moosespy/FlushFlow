@@ -45,6 +45,20 @@ export interface SpeechResult {
   mimeType: string;
 }
 
+export interface ExplainImpactInput {
+  /** List of detected dietary indicators across all scans */
+  foodIndicators: string[];
+  /** Total kg CO2 saved */
+  totalCo2: number;
+  /** Number of qualifying scans */
+  scanCount: number;
+}
+
+export interface ExplainImpactResult {
+  /** Conversational explanation of how the carbon savings were calculated */
+  explanation: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }

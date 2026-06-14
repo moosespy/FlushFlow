@@ -22,6 +22,8 @@ import type {
 import type {
   AnalysisResult,
   ErrorResponse,
+  ExplainImpactInput,
+  ExplainImpactResult,
   HealthStatus,
   ImageAnalyzeInput,
   SpeechInput,
@@ -260,5 +262,77 @@ export const useSpeakText = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getSpeakTextMutationOptions(options));
+    }
+
+export const getExplainImpactUrl = () => {
+
+
+
+
+  return `/api/vision/explain-impact`
+}
+
+/**
+ * Given food indicators detected from a scan, return a brief conversational explanation of how the carbon savings were determined
+ * @summary Get a human explanation of eco impact calculation
+ */
+export const explainImpact = async (explainImpactInput: ExplainImpactInput, options?: RequestInit): Promise<ExplainImpactResult> => {
+
+  return customFetch<ExplainImpactResult>(getExplainImpactUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      explainImpactInput,)
+  }
+);}
+
+
+
+
+export const getExplainImpactMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainImpact>>, TError,{data: BodyType<ExplainImpactInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof explainImpact>>, TError,{data: BodyType<ExplainImpactInput>}, TContext> => {
+
+const mutationKey = ['explainImpact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof explainImpact>>, {data: BodyType<ExplainImpactInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  explainImpact(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExplainImpactMutationResult = NonNullable<Awaited<ReturnType<typeof explainImpact>>>
+    export type ExplainImpactMutationBody = BodyType<ExplainImpactInput>
+    export type ExplainImpactMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Get a human explanation of eco impact calculation
+ */
+export const useExplainImpact = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainImpact>>, TError,{data: BodyType<ExplainImpactInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof explainImpact>>,
+        TError,
+        {data: BodyType<ExplainImpactInput>},
+        TContext
+      > => {
+      return useMutation(getExplainImpactMutationOptions(options));
     }
 
