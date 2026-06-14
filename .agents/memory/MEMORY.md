@@ -1,0 +1,2 @@
+- [Clerk Auth setup](clerk-auth.md) — Clerk provisioned (not_configured → managed); `authenticateWithRedirect` doesn't exist in @clerk/react v6; navigate to /sign-in instead.
+- [Scroll clipping fix](scroll-clipping.md) — Right panel `overflow-hidden` clips nav buttons on desktop grid; remove it from outer panel and keep it only on the slides container.

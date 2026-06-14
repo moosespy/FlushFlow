@@ -250,7 +250,7 @@ export default function Home() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center pt-8 sm:pt-12 p-4 sm:p-8 pb-32">
+    <div className="min-h-[100dvh] flex flex-col items-center px-4 sm:px-8 pt-8 sm:pt-12 pb-40">
 
       {/* Ambient glow */}
       <div className="fixed inset-0 pointer-events-none -z-10">
@@ -325,7 +325,7 @@ export default function Home() {
         </div>
 
         {/* RIGHT: output panel */}
-        <div className="glass-panel rounded-xl flex flex-col min-h-[420px] overflow-hidden">
+        <div className="glass-panel rounded-xl flex flex-col min-h-[420px]">
 
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 flex-shrink-0">

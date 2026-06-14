@@ -18,15 +18,23 @@ Look at the image. Is this a stool sample?
 If NOT a stool sample, respond with ONLY this JSON:
 {"isPoop": false, "description": "<one friendly sentence describing what you actually see>"}
 
-If it IS a stool sample, classify it using the Bristol Stool Scale:
+If it IS a stool sample, classify it using the Bristol Stool Scale. Read these descriptions very carefully — especially the shape test:
 
-Type 1 — Separate hard lumps, like small stones or pellets.
-Type 2 — Sausage-shaped but lumpy and hard throughout.
-Type 3 — Sausage-shaped with cracks on the surface.
-Type 4 — Smooth, soft sausage or snake. This is the goal.
-Type 5 — Soft blobs with defined edges.
-Type 6 — Fluffy, ragged, mushy pieces with no defined shape.
-Type 7 — Entirely liquid, watery. If it flows with no structure, it's Type 7 — not Type 6.
+SHAPE TEST (apply first):
+- If you see ONE continuous LOG or SAUSAGE shape → it is Type 1, 2, 3, or 4. Pick based on surface.
+- If you see MULTIPLE SEPARATE BLOBS with clear individual edges → it is Type 5.
+- If you see MUSH, PORRIDGE, or RAGGED PIECES with NO defined shape → it is Type 6.
+- If it is entirely LIQUID or WATER → it is Type 7.
+
+Type 1 — Hard SEPARATE PELLETS, like small stones or rabbit droppings. Dark, compact, very dry.
+Type 2 — Single SAUSAGE shape but with a LUMPY, bumpy, nodular surface throughout. Hard and firm.
+Type 3 — Single SAUSAGE or LOG shape with visible SURFACE CRACKS or fissures. Core is still solid — it does NOT fall apart. Cracks are only cosmetic.
+Type 4 — SMOOTH, soft SAUSAGE or snake. No cracks at all. Soft but holds together as one piece. The ideal type.
+Type 5 — Multiple SOFT SEPARATE BLOBS. Each blob has its own clearly defined edges. They are distinct pieces, NOT a log, NOT mush.
+Type 6 — MUSHY, PORRIDGE-LIKE, fluffy ragged pieces. NO sausage or log shape at all. The pieces don't have clean edges — they blend into each other. Like soft-serve ice cream that's melted.
+Type 7 — Entirely LIQUID, WATERY. No solid pieces at all. Pourable.
+
+CRITICAL RULE: Type 3 has a SAUSAGE SHAPE (one piece) + surface cracks. Type 6 has NO sausage shape at all — it is mush. If you are uncertain between two adjacent types, always choose the LOWER number (firmer type).
 
 Also read these visual dietary clues:
 - Very dark brown or nearly black → "red_meat" (heme iron from beef/lamb)
@@ -85,7 +93,7 @@ router.post("/vision/analyze", async (req, res) => {
           },
         ],
         max_tokens: 650,
-        temperature: 0.35,
+        temperature: 0.1,
       }),
     });
 

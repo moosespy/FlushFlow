@@ -153,7 +153,7 @@ export default function Impact() {
   const maxBar = Math.max(...weeklyData.map((d) => d.co2Saved), 1);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col p-4 sm:p-8 pb-32 max-w-2xl mx-auto">
+    <div className="min-h-[100dvh] flex flex-col px-4 sm:px-8 pt-4 sm:pt-8 pb-40 max-w-2xl mx-auto">
       <div className="mb-6 mt-2 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">

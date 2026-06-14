@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { ChevronLeft, Sun, Moon, Trash2, User, Palette, Droplets } from "lucide-react";
+import { useAuth, useClerk } from "@clerk/react";
+import { ChevronLeft, Sun, Moon, Trash2, User, Palette, Droplets, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -23,9 +24,14 @@ const BACKGROUNDS: BgOption[] = [
   { id: "ocean",    label: "Ocean",    dark: "#080f18", light: "#f3f6fd" },
 ];
 
+const GUEST_KEY = "flushflow_guest";
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 export default function Settings() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { isSignedIn } = useAuth();
+  const { signOut, user } = useClerk();
   const [settings, setSettings] = useState<AppSettings>(() => getSettings());
   const [confirmClear, setConfirmClear] = useState<"history" | "goals" | null>(null);
   const [saved, setSaved] = useState(false);
@@ -54,7 +60,7 @@ export default function Settings() {
   const isDark = settings.theme === "dark";
 
   return (
-    <div className="min-h-[100dvh] flex flex-col max-w-lg mx-auto px-4 sm:px-6 pb-32">
+    <div className="min-h-[100dvh] flex flex-col max-w-lg mx-auto px-4 sm:px-6 pb-40">
 
       {/* Back button */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md pt-4 pb-3 border-b border-border/40 mb-6">
@@ -204,6 +210,55 @@ export default function Settings() {
               className="text-xs text-muted-foreground/50 font-mono uppercase tracking-widest hover:text-muted-foreground transition-colors text-center">
               Cancel
             </button>
+          )}
+        </div>
+      </section>
+
+      {/* ── Account ── */}
+      <section>
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground/50 mb-3 px-1">Account</p>
+        <div className="glass-panel rounded-xl p-4">
+          {isSignedIn && user ? (
+            <div className="flex items-center gap-3">
+              {user.imageUrl ? (
+                <img src={user.imageUrl} alt="avatar" className="w-9 h-9 rounded-full border border-border/50 flex-shrink-0" />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
+                  <User className="w-4 h-4 text-amber-400" />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{user.fullName || user.username || "Signed in"}</p>
+                <p className="text-xs text-muted-foreground truncate">{user.primaryEmailAddress?.emailAddress ?? ""}</p>
+              </div>
+              <Button
+                variant="ghost" size="sm"
+                className="text-xs text-muted-foreground hover:text-red-400 flex-shrink-0 gap-1.5"
+                onClick={() => signOut({ redirectUrl: `${window.location.origin}${basePath}/` })}
+              >
+                <LogOut className="w-3.5 h-3.5" />Sign out
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-muted/30 flex items-center justify-center flex-shrink-0">
+                <User className="w-4 h-4 text-muted-foreground/50" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Guest mode</p>
+                <p className="text-xs text-muted-foreground">Sign in to sync across devices</p>
+              </div>
+              <Button
+                variant="outline" size="sm"
+                className="text-xs border-amber-500/30 text-amber-400 hover:border-amber-500 hover:bg-amber-500/10 flex-shrink-0"
+                onClick={() => {
+                  localStorage.removeItem(GUEST_KEY);
+                  window.location.assign(`${window.location.origin}${basePath}/`);
+                }}
+              >
+                Sign in
+              </Button>
+            </div>
           )}
         </div>
       </section>
