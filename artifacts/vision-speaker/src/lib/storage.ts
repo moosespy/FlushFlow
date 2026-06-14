@@ -19,12 +19,27 @@ export interface Goal {
   notes?: string;
 }
 
+// ── Voices ─────────────────────────────────────────────────────────────────
+export interface VoiceOption {
+  id: string;
+  name: string;
+}
+
+export const VOICES: VoiceOption[] = [
+  { id: "wBXNqKUATyqu0RtYt25i", name: "Adam" },
+  { id: "TYKLc7ViOIGE13dSZYlK", name: "Rachel" },
+  { id: "iiidtqDt9FBdT1vfBluA", name: "Bill Oxley" },
+  { id: "repzAAjoKlgcT2oOAIWt", name: "Nassim" },
+  { id: "Qggl4b0xRMiqOwhPtVWT", name: "Clara" },
+];
+
 // ── App settings ───────────────────────────────────────────────────────────
 export interface AppSettings {
   theme: "dark" | "light";
   background: "default" | "midnight" | "warm" | "forest" | "ocean";
   accountName: string;
   accountEmail: string;
+  voiceId: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -32,6 +47,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   background: "default",
   accountName: "",
   accountEmail: "",
+  voiceId: "wBXNqKUATyqu0RtYt25i",
 };
 
 // ── Storage keys ───────────────────────────────────────────────────────────
@@ -97,11 +113,13 @@ export function applySettingsToDOM(s: AppSettings): void {
 
 // ── Bristol helpers ────────────────────────────────────────────────────────
 export function rankColor(rank: number): string {
-  if (rank <= 2) return "#ef4444";
-  if (rank === 3) return "#84cc16";
+  if (rank === 1) return "#dc2626";
+  if (rank === 2) return "#f97316";
+  if (rank === 3) return "#eab308";
   if (rank === 4) return "#22c55e";
   if (rank === 5) return "#eab308";
-  return "#ef4444";
+  if (rank === 6) return "#f97316";
+  return "#dc2626";
 }
 
 export const BRISTOL_INFO: Record<number, { label: string; health: string }> = {

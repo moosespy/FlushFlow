@@ -4,8 +4,7 @@ import { AnalyzeImageBody, SpeakTextBody, ExplainImpactBody } from "@workspace/a
 const router = Router();
 
 // ── Voice & Model config ─────────────────────────────────────────────────────
-// Voice: "Sarah" - warm, conversational female voice
-const ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+const ELEVENLABS_DEFAULT_VOICE_ID = "wBXNqKUATyqu0RtYt25i"; // Adam
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 const GROQ_TEXT_MODEL = "llama-3.3-70b-versatile";
@@ -18,44 +17,51 @@ Look at the image. Is this a stool sample?
 If NOT a stool sample, respond with ONLY this JSON:
 {"isPoop": false, "description": "<one friendly sentence describing what you actually see>"}
 
-If it IS a stool sample, classify it using the Bristol Stool Scale. Read these descriptions very carefully — especially the shape test:
+If it IS a stool sample, classify it on the Bristol Stool Scale using this exact two-step method:
 
-SHAPE TEST (apply first):
-- If you see ONE continuous LOG or SAUSAGE shape → it is Type 1, 2, 3, or 4. Pick based on surface.
-- If you see MULTIPLE SEPARATE BLOBS with clear individual edges → it is Type 5.
-- If you see MUSH, PORRIDGE, or RAGGED PIECES with NO defined shape → it is Type 6.
-- If it is entirely LIQUID or WATER → it is Type 7.
+━━━ STEP 1 — FORM (do this first, before anything else) ━━━
+Look at the overall shape. Ask yourself: "Is this one piece, many pieces, mush, or liquid?"
 
-Type 1 — Hard SEPARATE PELLETS, like small stones or rabbit droppings. Dark, compact, very dry.
-Type 2 — Single SAUSAGE shape but with a LUMPY, bumpy, nodular surface throughout. Hard and firm.
-Type 3 — Single SAUSAGE or LOG shape with visible SURFACE CRACKS or fissures. Core is still solid — it does NOT fall apart. Cracks are only cosmetic.
-Type 4 — SMOOTH, soft SAUSAGE or snake. No cracks at all. Soft but holds together as one piece. The ideal type.
-Type 5 — Multiple SOFT SEPARATE BLOBS. Each blob has its own clearly defined edges. They are distinct pieces, NOT a log, NOT mush.
-Type 6 — MUSHY, PORRIDGE-LIKE, fluffy ragged pieces. NO sausage or log shape at all. The pieces don't have clean edges — they blend into each other. Like soft-serve ice cream that's melted.
-Type 7 — Entirely LIQUID, WATERY. No solid pieces at all. Pourable.
+Choose exactly ONE:
+  A) ONE continuous log or sausage shape (even if curved or uneven) → go to STEP 2
+  B) Multiple SEPARATE soft blobs, each with its own clearly defined edge → TYPE 5
+  C) Mushy, porridge-like, ragged or fluffy pieces with NO defined log shape → TYPE 6
+  D) Entirely liquid or watery with no solid matter → TYPE 7
 
-CRITICAL RULE: Type 3 has a SAUSAGE SHAPE (one piece) + surface cracks. Type 6 has NO sausage shape at all — it is mush. If you are uncertain between two adjacent types, always choose the LOWER number (firmer type).
+━━━ STEP 2 — SURFACE (only if you chose A above) ━━━
+Look closely at the surface texture of the single log:
+  - Hard separate pellets, like rocks or rabbit droppings, almost crumbled → TYPE 1
+  - One lumpy, bumpy, nodular sausage — surface looks knobbly throughout, hard → TYPE 2
+  - One sausage or log with visible CRACKS or fissures on the outside, still solid one piece → TYPE 3
+  - Smooth, soft, snake-like, uniform surface — zero cracks, zero lumps → TYPE 4
+
+CRITICAL RULES (read before classifying):
+• Type 3 REQUIRES a log shape PLUS surface cracks. No log = not Type 3.
+• Type 6 REQUIRES the absence of any log shape — pure mush or ragged bits.
+• The difference between Type 5 and Type 6: blobs with clean individual edges = 5; mush with no clean edges = 6.
+• The difference between Type 3 and Type 6: cracked log = 3; shapeless mush = 6. Do NOT confuse them.
+• When genuinely uncertain between two adjacent types, ALWAYS choose the LOWER number.
 
 Also read these visual dietary clues:
-- Very dark brown or nearly black → "red_meat" (heme iron from beef/lamb)
+- Very dark brown or nearly black → "red_meat"
 - Oily sheen, greasy or slick surface → "fried_foods" or "processed_foods"
-- Extremely hard, compact, pebble-like → "low_fiber" and often "red_meat" or "processed_foods"
-- Pale tan, clay, or yellowish → "high_dairy" (fat disrupting bile)
-- Soft, mushy, poorly formed, no oily sheen → "processed_foods"
+- Extremely hard, compact, pebble-like → "low_fiber"
+- Pale tan, clay, or yellowish → "high_dairy"
+- Soft, mushy, poorly formed → "processed_foods"
 - Watery, very loose → "processed_foods" or "alcohol"
 - Healthy mid-brown, well-formed → no indicator needed
 
 Now write a personal, warm summary in exactly two short paragraphs. No labels. No bullets. No hashtags. No formal medical language.
 
-Paragraph 1 — speak directly, like you're having a real conversation. Start with something like "So from what I'm seeing here..." or "Okay, so your gut is talking to you right now..." or "Looking at this, I can tell your body's been dealing with...". Name the specific foods or habits you detected. Keep it real and a little candid.
+Paragraph 1 — speak directly. Start with "So from what I'm seeing here..." or "Okay, so your gut is talking to you right now..." or similar. Name specific foods or habits you detected. Keep it real.
 
-Paragraph 2 — give loving, specific advice. Instead of "drink more water", say something like "I'd really love for you to try swapping out that afternoon coffee for a big glass of water — your gut will thank you within days." Be specific, warm, and encouraging. Make them feel capable, not judged.
+Paragraph 2 — give specific, loving advice with real numbers. Instead of "drink more water", say "Try hitting 64 oz of water today — that's about 8 glasses." Instead of "eat more fibre", say "Aim for 25 grams of fibre today — a cup of lentils gets you halfway there." Be warm and make them feel capable.
 
-Keep the entire summary under 130 words. It should sound like a real human said it, with rhythm and personality.
+Keep the entire summary under 130 words.
 
-Also provide five short, punchy diet tips as plain text strings — conversational tone, no emoji, no numbering, no bullet characters. Phrase them as things a friend would actually say.
+Provide five short, punchy diet tips as plain text strings. Each tip MUST include a specific amount or number (e.g. "64 oz of water", "25 g of fibre", "2 tablespoons of chia seeds", "30-minute walk"). Conversational tone, no emoji, no numbering, no bullet characters.
 
-The foodIndicators array must contain ONLY applicable values from: "red_meat", "processed_foods", "low_fiber", "high_dairy", "fried_foods", "alcohol". Only include what the visual evidence clearly supports. Empty array if the stool looks healthy.
+The foodIndicators array must contain ONLY applicable values from: "red_meat", "processed_foods", "low_fiber", "high_dairy", "fried_foods", "alcohol". Only include what visual evidence clearly supports. Empty array if the stool looks healthy.
 
 Respond with ONLY this JSON (no markdown, no code fences):
 {"isPoop": true, "rank": <1-7>, "description": "<paragraph 1>\\n\\n<paragraph 2>", "dietaryAdvice": ["<tip 1>", "<tip 2>", "<tip 3>", "<tip 4>", "<tip 5>"], "foodIndicators": [<detected indicators>]}`;
@@ -159,7 +165,8 @@ router.post("/vision/speak", async (req, res) => {
     return res.status(400).json({ error: "Invalid request: missing text" });
   }
 
-  const { text } = parsed.data;
+  const { text, voiceId } = parsed.data;
+  const resolvedVoiceId = voiceId ?? ELEVENLABS_DEFAULT_VOICE_ID;
 
   const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY;
   if (!elevenLabsApiKey) {
@@ -168,7 +175,7 @@ router.post("/vision/speak", async (req, res) => {
 
   try {
     const elevenLabsRes = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}`,
+      `https://api.elevenlabs.io/v1/text-to-speech/${resolvedVoiceId}`,
       {
         method: "POST",
         headers: {

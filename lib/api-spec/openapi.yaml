@@ -171,6 +171,9 @@ components:
         text:
           type: string
           description: Text to convert to speech
+        voiceId:
+          type: string
+          description: Optional ElevenLabs voice ID override
 
     SpeechResult:
       type: object

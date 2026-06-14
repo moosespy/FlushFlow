@@ -3,12 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAnalyzeImage, useSpeakText } from "@workspace/api-client-react";
 import {
   UploadCloud, Camera, Loader2, Play, Pause, RotateCcw,
-  Volume2, X, Download, RefreshCw, Check, FlaskConical,
-  ChevronRight, ChevronLeft, XCircle,
+  Volume2, X, RefreshCw, FlaskConical, Check, Download,
+  ChevronRight, ChevronLeft, XCircle, Eye, EyeOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { addScan, rankColor, BRISTOL_INFO, FALLBACK_DIET } from "@/lib/storage";
+import { addScan, rankColor, BRISTOL_INFO, FALLBACK_DIET, getSettings } from "@/lib/storage";
 import { ParticleBurst } from "@/components/ParticleBurst";
 
 // ── Bristol ring ───────────────────────────────────────────────────────────
@@ -71,6 +71,8 @@ export default function Home() {
   const [modalState, setModalState] = useState<ModalState>("closed");
   const [capturedDataUrl, setCapturedDataUrl] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [blurImage, setBlurImage] = useState(false);
+  const [cooldownLeft, setCooldownLeft] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -87,6 +89,12 @@ export default function Home() {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     stopCamera();
   }, []);
+
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const t = setTimeout(() => setCooldownLeft((v) => Math.max(0, v - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldownLeft]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -180,7 +188,8 @@ export default function Home() {
   // ── Speak ─────────────────────────────────────────────────────────────────
   const triggerSpeak = useCallback((text: string) => {
     setAppState("speaking");
-    speakMutation.mutate({ data: { text } }, {
+    const voiceId = getSettings().voiceId;
+    speakMutation.mutate({ data: { text, voiceId } }, {
       onSuccess: (data) => {
         try {
           const bytes = atob(data.audioBase64);
@@ -224,6 +233,7 @@ export default function Home() {
           setDietaryAdvice(advice);
           setActiveSlide(0);
           setAppState("summaryReady");
+          setCooldownLeft(12);
 
           if (data.isPoop && data.bristolRank) {
             addScan({ date: new Date().toISOString(), bristolRank: data.bristolRank, summary: data.summary, dietaryAdvice: advice, foodIndicators: data.foodIndicators ?? [] });
@@ -287,7 +297,19 @@ export default function Home() {
           >
             {previewUrl ? (
               <div className="relative w-full h-full group/inner">
-                <img src={previewUrl} alt="preview" className="w-full h-full object-cover" />
+                <img
+                  src={previewUrl}
+                  alt="preview"
+                  className="w-full h-full object-cover transition-all duration-300"
+                  style={{ filter: blurImage ? "blur(14px)" : "none" }}
+                />
+                <button
+                  onClick={() => setBlurImage((v) => !v)}
+                  className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white/80 hover:text-white hover:bg-black/80 transition-all"
+                  title={blurImage ? "Show image" : "Blur image"}
+                >
+                  {blurImage ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                </button>
                 <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/inner:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
                   <Button variant="secondary" size="sm" className="font-mono" onClick={() => setModalState("picker")}>Change Image</Button>
                 </div>
@@ -313,11 +335,16 @@ export default function Home() {
           <ParticleBurst color="#f59e0b" count={14} className="w-full">
             <motion.div whileTap={{ scale: appState === "idle" || appState === "analyzing" ? 1 : 0.97 }}>
               <Button size="lg"
-                className="w-full h-14 font-mono uppercase tracking-wider text-sm bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_24px_-4px_rgba(251,191,36,0.4)] ripple-btn"
-                disabled={appState === "idle" || appState === "analyzing"}
+                className={`w-full h-14 font-mono uppercase tracking-wider text-sm shadow-[0_0_24px_-4px_rgba(251,191,36,0.4)] ripple-btn transition-all
+                  ${cooldownLeft > 0
+                    ? "bg-amber-500/40 hover:bg-amber-500/40 text-black/60 cursor-not-allowed"
+                    : "bg-amber-500 hover:bg-amber-400 text-black"}`}
+                disabled={appState === "idle" || appState === "analyzing" || cooldownLeft > 0}
                 onClick={handleAnalyze}>
                 {appState === "analyzing"
                   ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Analyzing…</>
+                  : cooldownLeft > 0
+                  ? <><RefreshCw className="w-4 h-4 mr-2" />Please wait {cooldownLeft}s…</>
                   : <><FlaskConical className="w-4 h-4 mr-2" />Analyse Sample</>}
               </Button>
             </motion.div>

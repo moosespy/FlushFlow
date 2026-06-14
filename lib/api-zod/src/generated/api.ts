@@ -44,7 +44,8 @@ export const AnalyzeImageResponse = zod.object({
  * @summary Convert text to speech
  */
 export const SpeakTextBody = zod.object({
-  "text": zod.string().describe('Text to convert to speech')
+  "text": zod.string().describe('Text to convert to speech'),
+  "voiceId": zod.string().optional().describe('Optional ElevenLabs voice ID override')
 })
 
 export const SpeakTextResponse = zod.object({

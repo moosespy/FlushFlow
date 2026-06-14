@@ -36,6 +36,8 @@ export interface AnalysisResult {
 export interface SpeechInput {
   /** Text to convert to speech */
   text: string;
+  /** Optional ElevenLabs voice ID override */
+  voiceId?: string;
 }
 
 export interface SpeechResult {

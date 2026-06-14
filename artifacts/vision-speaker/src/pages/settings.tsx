@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth, useClerk } from "@clerk/react";
-import { ChevronLeft, Sun, Moon, Trash2, User, Palette, Droplets, LogOut } from "lucide-react";
+import { ChevronLeft, Sun, Moon, Trash2, User, Palette, Droplets, LogOut, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
   getSettings, saveSettings, applySettingsToDOM, clearScans, clearGoals,
-  type AppSettings,
+  type AppSettings, VOICES,
 } from "@/lib/storage";
 
 interface BgOption {
@@ -132,6 +132,32 @@ export default function Settings() {
                 </button>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Voice ── */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-4">
+          <Volume2 className="w-4 h-4 text-amber-400" />
+          <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Voice</h2>
+        </div>
+        <div className="glass-panel rounded-xl p-4">
+          <p className="text-sm font-medium text-foreground mb-1">Readout Voice</p>
+          <p className="text-xs text-muted-foreground/60 mb-4">Used for text-to-speech analysis readouts</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {VOICES.map((voice) => (
+              <button
+                key={voice.id}
+                onClick={() => update({ voiceId: voice.id })}
+                className={`h-11 rounded-lg border text-sm font-mono transition-all
+                  ${settings.voiceId === voice.id
+                    ? "bg-amber-500/15 border-amber-500/50 text-amber-400"
+                    : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"}`}
+              >
+                {voice.name}
+              </button>
+            ))}
           </div>
         </div>
       </section>
