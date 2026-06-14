@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { ChevronLeft, Sun, Moon, Trash2, User, Palette } from "lucide-react";
+import { ChevronLeft, Sun, Moon, Trash2, User, Palette, Droplets } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -8,12 +8,19 @@ import {
   type AppSettings,
 } from "@/lib/storage";
 
-const BACKGROUNDS: { id: AppSettings["background"]; label: string; dark: string; light: string }[] = [
-  { id: "default",  label: "Default",  dark: "#151922", light: "#f5f7fa" },
-  { id: "midnight", label: "Midnight", dark: "#08090c", light: "#f5f7fa" },
-  { id: "warm",     label: "Warm",     dark: "#160f09", light: "#f5f7fa" },
-  { id: "forest",   label: "Forest",   dark: "#091410", light: "#f5f7fa" },
-  { id: "ocean",    label: "Ocean",    dark: "#080f18", light: "#f5f7fa" },
+interface BgOption {
+  id: AppSettings["background"];
+  label: string;
+  dark: string;
+  light: string;
+}
+
+const BACKGROUNDS: BgOption[] = [
+  { id: "default",  label: "Default",  dark: "#151922", light: "#f1f4f8" },
+  { id: "midnight", label: "Dusk",     dark: "#08090c", light: "#f4f2f9" },
+  { id: "warm",     label: "Warm",     dark: "#160f09", light: "#fdf8f3" },
+  { id: "forest",   label: "Forest",   dark: "#091410", light: "#f3f8f5" },
+  { id: "ocean",    label: "Ocean",    dark: "#080f18", light: "#f3f6fd" },
 ];
 
 export default function Settings() {
@@ -44,8 +51,10 @@ export default function Settings() {
     setConfirmClear(null);
   };
 
+  const isDark = settings.theme === "dark";
+
   return (
-    <div className="min-h-[100dvh] flex flex-col max-w-lg mx-auto px-4 sm:px-6 pb-28">
+    <div className="min-h-[100dvh] flex flex-col max-w-lg mx-auto px-4 sm:px-6 pb-32">
 
       {/* Back button */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md pt-4 pb-3 border-b border-border/40 mb-6">
@@ -70,7 +79,7 @@ export default function Settings() {
             <button
               onClick={() => update({ theme: "dark" })}
               className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
-                ${settings.theme === "dark"
+                ${isDark
                   ? "bg-amber-500/15 border-amber-500/50 text-amber-400"
                   : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"}`}>
               <Moon className="w-4 h-4" />Dark
@@ -78,7 +87,7 @@ export default function Settings() {
             <button
               onClick={() => update({ theme: "light" })}
               className={`flex-1 flex items-center justify-center gap-2 h-11 rounded-lg border text-sm font-mono uppercase tracking-wide transition-all
-                ${settings.theme === "light"
+                ${!isDark
                   ? "bg-amber-500/15 border-amber-500/50 text-amber-400"
                   : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"}`}>
               <Sun className="w-4 h-4" />Light
@@ -86,25 +95,39 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Background selector — only in dark mode */}
-        {settings.theme === "dark" && (
-          <div className="glass-panel rounded-xl p-4">
-            <p className="text-sm font-medium text-foreground mb-3">Background</p>
-            <div className="flex gap-3">
-              {BACKGROUNDS.map((bg) => (
-                <button key={bg.id} onClick={() => update({ background: bg.id })}
+        {/* Background selector — both modes */}
+        <div className="glass-panel rounded-xl p-4">
+          <p className="text-sm font-medium text-foreground mb-1">Background</p>
+          <p className="text-xs text-muted-foreground/60 mb-4">
+            {isDark ? "Dark colour scheme" : "Light colour scheme"}
+          </p>
+          <div className="flex gap-3 flex-wrap">
+            {BACKGROUNDS.map((bg) => {
+              const swatch = isDark ? bg.dark : bg.light;
+              const active = settings.background === bg.id;
+              return (
+                <button
+                  key={bg.id}
+                  onClick={() => update({ background: bg.id })}
                   title={bg.label}
-                  className={`flex flex-col items-center gap-1.5 group transition-all`}>
-                  <div className={`w-10 h-10 rounded-full border-2 transition-all ${settings.background === bg.id ? "border-amber-400 scale-110" : "border-border/40 hover:border-border"}`}
-                    style={{ background: bg.dark }} />
-                  <span className={`text-[10px] font-mono uppercase tracking-wider transition-colors ${settings.background === bg.id ? "text-amber-400" : "text-muted-foreground/60"}`}>
+                  className="flex flex-col items-center gap-1.5 group transition-all"
+                >
+                  <div
+                    className={`w-11 h-11 rounded-xl border-2 transition-all shadow-sm
+                      ${active
+                        ? "border-amber-400 scale-110 shadow-[0_0_12px_rgba(251,191,36,0.4)]"
+                        : "border-border/40 hover:border-border hover:scale-105"}`}
+                    style={{ background: swatch }}
+                  />
+                  <span className={`text-[10px] font-mono uppercase tracking-wider transition-colors
+                    ${active ? "text-amber-400" : "text-muted-foreground/60"}`}>
                     {bg.label}
                   </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
-        )}
+        </div>
       </section>
 
       {/* ── Account ── */}
@@ -138,7 +161,7 @@ export default function Settings() {
           <Button
             className={`h-11 font-mono uppercase text-sm transition-all ${saved ? "bg-green-500 hover:bg-green-500 text-white" : "bg-amber-500 hover:bg-amber-400 text-black"}`}
             onClick={saveAccount}>
-            {saved ? "Saved" : "Save Changes"}
+            {saved ? "Saved ✓" : "Save Changes"}
           </Button>
           <p className="text-xs text-muted-foreground/50 text-center">
             All information is stored locally on this device only.
@@ -188,7 +211,10 @@ export default function Settings() {
       {/* ── About ── */}
       <section>
         <div className="glass-panel rounded-xl p-4 text-center">
-          <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground/50">Bristol Scout</p>
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <Droplets className="w-4 h-4 text-amber-400" />
+            <p className="text-sm font-semibold text-foreground">Flush Flow</p>
+          </div>
           <p className="text-xs text-muted-foreground/40 mt-1">
             Data stored locally · Powered by Groq Llama 4 Scout · Voice by ElevenLabs
           </p>

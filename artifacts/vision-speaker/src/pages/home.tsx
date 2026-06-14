@@ -262,7 +262,7 @@ export default function Home() {
       <input type="file" ref={fileInputRef} onChange={onFileSelect} accept="image/*" className="hidden" />
       <canvas ref={canvasRef} className="hidden" />
 
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10">
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 pb-2">
 
         {/* LEFT: upload */}
         <div className="flex flex-col gap-6">

@@ -173,6 +173,47 @@
   --destructive-foreground: 0 0% 100%;
 }
 
+/* ── Light background variants ──────────────────────────────────────── */
+.light[data-bg="midnight"] {
+  --background: 270 22% 96%;
+  --card: 270 22% 99%;
+  --card-border: 270 18% 88%;
+  --border: 270 18% 86%;
+  --secondary: 270 18% 92%;
+  --muted: 270 18% 92%;
+  --accent: 270 16% 89%;
+}
+
+.light[data-bg="warm"] {
+  --background: 35 50% 97%;
+  --card: 35 50% 100%;
+  --card-border: 35 40% 89%;
+  --border: 35 40% 87%;
+  --secondary: 35 40% 93%;
+  --muted: 35 40% 93%;
+  --accent: 35 38% 91%;
+}
+
+.light[data-bg="forest"] {
+  --background: 152 28% 96%;
+  --card: 152 28% 99%;
+  --card-border: 152 22% 87%;
+  --border: 152 22% 85%;
+  --secondary: 152 22% 92%;
+  --muted: 152 22% 92%;
+  --accent: 152 20% 89%;
+}
+
+.light[data-bg="ocean"] {
+  --background: 210 40% 96%;
+  --card: 210 40% 99%;
+  --card-border: 210 35% 87%;
+  --border: 210 35% 85%;
+  --secondary: 210 35% 92%;
+  --muted: 210 35% 92%;
+  --accent: 210 33% 89%;
+}
+
 /* ── Base ───────────────────────────────────────────────────────────── */
 @layer base {
   * {
@@ -197,6 +238,29 @@
   box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 
+/* ── Ripple click effect ─────────────────────────────────────────────── */
+.ripple-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.25) 0%, transparent 70%);
+  opacity: 0;
+  transform: scale(0);
+  transition: transform 0.4s ease-out, opacity 0.4s ease-out;
+  pointer-events: none;
+}
+
+.ripple-btn:active::after {
+  transform: scale(2.5);
+  opacity: 1;
+  transition: none;
+}
+
 /* ── Animations ─────────────────────────────────────────────────────── */
 .animate-in {
   animation: fade-in 0.4s ease-out forwards;
@@ -205,4 +269,9 @@
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes particle-fly {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(0); }
 }

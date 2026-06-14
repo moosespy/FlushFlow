@@ -5,6 +5,7 @@ export interface ScanRecord {
   bristolRank: number;
   summary: string;
   dietaryAdvice: string[];
+  foodIndicators?: string[];
 }
 
 export interface Goal {
@@ -83,15 +84,14 @@ export function applySettingsToDOM(s: AppSettings): void {
   if (s.theme === "light") {
     root.classList.add("light");
     root.classList.remove("dark");
-    root.removeAttribute("data-bg");
   } else {
     root.classList.remove("light");
     root.classList.add("dark");
-    if (s.background === "default") {
-      root.removeAttribute("data-bg");
-    } else {
-      root.setAttribute("data-bg", s.background);
-    }
+  }
+  if (s.background === "default") {
+    root.removeAttribute("data-bg");
+  } else {
+    root.setAttribute("data-bg", s.background);
   }
 }
 

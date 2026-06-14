@@ -7,7 +7,7 @@ const ELEVENLABS_VOICE_ID = "s3TPKV1kjDlVtZbl4Ksh";
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 
-const ANALYSIS_PROMPT = `You are an expert gut health advisor. Look at the image and decide: is this a stool sample?
+const ANALYSIS_PROMPT = `You are an expert gut health advisor with deep knowledge of how diet choices manifest visually in stool characteristics. Look at the image and decide: is this a stool sample?
 
 If NOT a stool sample, respond with ONLY this JSON:
 {"isPoop": false, "description": "<one sentence describing what the image actually shows>"}
@@ -22,18 +22,29 @@ Type 5 — Soft blobs with defined edges. Still has clear shape.
 Type 6 — Fluffy, ragged, mushy pieces. Some form but no defined shape.
 Type 7 — Entirely liquid or watery. No solid pieces at all. Think thin soup, curry sauce, or pourable liquid. If it flows and has no structure, it is Type 7 — not Type 6.
 
+Also examine the visual appearance for dietary indicators:
+- Very dark brown or nearly black colour → indicates "red_meat" (heme iron pigmentation from beef/lamb digestion)
+- Oily sheen, greasy or slick surface texture → indicates "fried_foods" or "processed_foods"
+- Extremely hard, compact, pebble-like → indicates "low_fiber" and often "red_meat" or "processed_foods"
+- Pale tan, clay, or yellowish colour → indicates "high_dairy" (poor bile mixing from excess fat)
+- Soft, mushy, poorly formed with no oily sheen → indicates "processed_foods" (refined carbs, additives)
+- Watery, very loose with urgency pattern → indicates "processed_foods" or "alcohol"
+- Healthy mid-brown, well-formed → no specific indicator needed (healthy diet)
+
 Write a summary with exactly two short paragraphs. Do not label them. Do not use brackets, step numbers, hashtags, or formal structure.
 
-Paragraph 1: What is causing this type of stool right now. Cover diet, hydration, gut bacteria, stress, or other lifestyle factors that lead to this pattern. Be specific to this Bristol type. Keep it natural and direct.
+Paragraph 1: What is causing this type of stool right now. Cover the detected dietary factors (reference specific foods you detected), hydration, and lifestyle. Be specific and direct.
 
 Paragraph 2: What to eat and do to improve. Name specific foods and habits. Write it as natural, friendly advice — not a list, just plain sentences.
 
-Keep the entire summary under 110 words. Conversational tone, like a knowledgeable friend.
+Keep the entire summary under 120 words. Conversational tone, like a knowledgeable friend.
 
 Also provide five short diet tips as plain text strings — no emoji, no numbering, no bullet characters.
 
+The foodIndicators array should contain ONLY applicable values from: "red_meat", "processed_foods", "low_fiber", "high_dairy", "fried_foods", "alcohol". Include only what is clearly supported by the visual evidence. Use an empty array if the stool looks healthy.
+
 Respond with ONLY this JSON (no markdown, no code fences):
-{"isPoop": true, "rank": <1-7>, "description": "<paragraph 1>\\n\\n<paragraph 2>", "dietaryAdvice": ["<tip 1>", "<tip 2>", "<tip 3>", "<tip 4>", "<tip 5>"]}`;
+{"isPoop": true, "rank": <1-7>, "description": "<paragraph 1>\\n\\n<paragraph 2>", "dietaryAdvice": ["<tip 1>", "<tip 2>", "<tip 3>", "<tip 4>", "<tip 5>"], "foodIndicators": [<detected indicators>]}`;
 
 router.post("/vision/analyze", async (req, res) => {
   const parsed = AnalyzeImageBody.safeParse(req.body);
@@ -91,6 +102,7 @@ router.post("/vision/analyze", async (req, res) => {
         rank?: unknown;
         description?: unknown;
         dietaryAdvice?: unknown;
+        foodIndicators?: unknown;
       };
 
       const isPoop = Boolean(ai.isPoop);
@@ -108,9 +120,13 @@ router.post("/vision/analyze", async (req, res) => {
       const dietaryAdvice = Array.isArray(ai.dietaryAdvice)
         ? (ai.dietaryAdvice as unknown[]).filter((x): x is string => typeof x === "string")
         : [];
+      const VALID_INDICATORS = new Set(["red_meat","processed_foods","low_fiber","high_dairy","fried_foods","alcohol"]);
+      const foodIndicators = Array.isArray(ai.foodIndicators)
+        ? (ai.foodIndicators as unknown[]).filter((x): x is string => typeof x === "string" && VALID_INDICATORS.has(x))
+        : [];
 
-      req.log.info({ model: GROQ_VISION_MODEL, bristolRank }, "Bristol analysis succeeded");
-      return res.json({ isPoop: true, summary, bristolRank, dietaryAdvice });
+      req.log.info({ model: GROQ_VISION_MODEL, bristolRank, foodIndicators }, "Bristol analysis succeeded");
+      return res.json({ isPoop: true, summary, bristolRank, dietaryAdvice, foodIndicators });
     } catch {
       req.log.warn({ rawContent }, "Failed to parse Bristol JSON, falling back");
       return res.json({ isPoop: true, summary: rawContent, bristolRank: 4, dietaryAdvice: [] });

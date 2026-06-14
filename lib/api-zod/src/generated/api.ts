@@ -34,7 +34,8 @@ export const AnalyzeImageResponse = zod.object({
   "summary": zod.string().describe('AI-generated text description'),
   "isPoop": zod.boolean().describe('Whether the image was identified as a stool sample'),
   "bristolRank": zod.number().min(1).max(analyzeImageResponseBristolRankMax).optional().describe('Bristol Stool Scale classification (1-7), only present when isPoop is true'),
-  "dietaryAdvice": zod.array(zod.string()).optional().describe('Personalised dietary advice bullet points, only present when isPoop is true')
+  "dietaryAdvice": zod.array(zod.string()).optional().describe('Personalised dietary advice bullet points, only present when isPoop is true'),
+  "foodIndicators": zod.array(zod.string()).optional().describe('Detected dietary indicators from visual stool characteristics (e.g. red_meat, processed_foods, low_fiber, high_dairy, fried_foods)')
 })
 
 

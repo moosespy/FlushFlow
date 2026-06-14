@@ -132,6 +132,11 @@ components:
           items:
             type: string
           description: Personalised dietary advice bullet points, only present when isPoop is true
+        foodIndicators:
+          type: array
+          items:
+            type: string
+          description: Detected dietary indicators from visual stool characteristics (e.g. red_meat, processed_foods, low_fiber, high_dairy, fried_foods)
 
     SpeechInput:
       type: object

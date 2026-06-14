@@ -19,4 +19,6 @@ export interface AnalysisResult {
   bristolRank?: number;
   /** Personalised dietary advice bullet points, only present when isPoop is true */
   dietaryAdvice?: string[];
+  /** Detected dietary indicators from visual stool characteristics (e.g. red_meat, processed_foods, low_fiber, high_dairy, fried_foods) */
+  foodIndicators?: string[];
 }

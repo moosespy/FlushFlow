@@ -5,65 +5,108 @@ import {
   ResponsiveContainer, Cell,
 } from "recharts";
 import { format, startOfWeek, parseISO, isAfter, subWeeks } from "date-fns";
-import { Leaf, Zap, Car, TreePine, ChevronDown, ChevronUp, Flame } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Leaf, Zap, Car, TreePine, Flame, UtensilsCrossed } from "lucide-react";
 import { getScans, type ScanRecord } from "@/lib/storage";
+import { StrokeBurst } from "@/components/ParticleBurst";
 
-// ── CO2 constants ─────────────────────────────────────────────────────────
-const KG_CO2_PER_MEAL = 4.1; // ~150 g beef = ~4.1 kg CO2e (IPCC beef avg 27 kg CO2/kg)
-const KG_CO2_PER_CAR_MILE = 0.404; // EPA average passenger car
-const KG_CO2_PER_TREE_YEAR = 21; // EPA average tree absorption per year
+// ── CO2 constants per avoided meal ────────────────────────────────────
+const CO2_BY_INDICATOR: Record<string, number> = {
+  red_meat:        4.1,  // 150g beef ~27 kg CO2/kg
+  fried_foods:     2.8,  // deep-fried + cooking oils
+  high_dairy:      3.2,  // cheese/cream heavy meals
+  processed_foods: 1.5,  // packaged/ultra-processed
+  low_fiber:       1.2,  // refined grain heavy meal
+  alcohol:         1.0,  // brewing + distribution
+};
 
-function isRedMeatAdvice(scan: ScanRecord): boolean {
-  const text = [...scan.dietaryAdvice, scan.summary].join(" ").toLowerCase();
-  return (
-    text.includes("red meat") ||
-    text.includes("beef") ||
-    text.includes("fatty meal") ||
-    text.includes("spicy food") ||
-    scan.bristolRank >= 5
-  );
+const INDICATOR_LABELS: Record<string, string> = {
+  red_meat:        "Red Meat",
+  fried_foods:     "Fried Foods",
+  high_dairy:      "Dairy",
+  processed_foods: "Processed Foods",
+  low_fiber:       "Low Fibre",
+  alcohol:         "Alcohol",
+};
+
+const INDICATOR_COLORS: Record<string, string> = {
+  red_meat:        "#ef4444",
+  fried_foods:     "#f97316",
+  high_dairy:      "#eab308",
+  processed_foods: "#8b5cf6",
+  low_fiber:       "#6b7280",
+  alcohol:         "#3b82f6",
+};
+
+const KG_CO2_PER_CAR_MILE = 0.404;
+const KG_CO2_PER_TREE_YEAR = 21;
+
+// ── Calculate CO2 for a single scan ──────────────────────────────────
+function scanCo2(scan: ScanRecord): number {
+  if (!scan.foodIndicators?.length) return 0;
+  return scan.foodIndicators.reduce((sum, ind) => sum + (CO2_BY_INDICATOR[ind] ?? 0), 0);
 }
 
 function weekLabel(dateStr: string): string {
-  const weekStart = startOfWeek(parseISO(dateStr), { weekStartsOn: 1 });
-  return format(weekStart, "MMM d");
+  return format(startOfWeek(parseISO(dateStr), { weekStartsOn: 1 }), "MMM d");
 }
 
 interface WeekBucket {
   week: string;
   co2Saved: number;
   meals: number;
+  topIndicator: string;
 }
 
 function buildWeeklyData(scans: ScanRecord[]): WeekBucket[] {
-  const qualifying = scans.filter(isRedMeatAdvice);
   const cutoff = subWeeks(new Date(), 12);
-  const recent = qualifying.filter((s) => isAfter(parseISO(s.date), cutoff));
+  const recent = scans.filter((s) => s.foodIndicators?.length && isAfter(parseISO(s.date), cutoff));
 
-  const map: Record<string, WeekBucket> = {};
+  const map: Record<string, { co2: number; meals: number; counts: Record<string, number> }> = {};
   for (const s of recent) {
     const key = weekLabel(s.date);
-    if (!map[key]) map[key] = { week: key, co2Saved: 0, meals: 0 };
-    map[key].co2Saved += KG_CO2_PER_MEAL;
+    if (!map[key]) map[key] = { co2: 0, meals: 0, counts: {} };
+    map[key].co2 += scanCo2(s);
     map[key].meals += 1;
+    for (const ind of s.foodIndicators ?? []) {
+      map[key].counts[ind] = (map[key].counts[ind] ?? 0) + 1;
+    }
   }
-  return Object.values(map).sort((a, b) => (a.week < b.week ? -1 : 1));
+
+  return Object.entries(map)
+    .map(([week, d]) => ({
+      week,
+      co2Saved: Math.round(d.co2 * 10) / 10,
+      meals: d.meals,
+      topIndicator: Object.entries(d.counts).sort(([,a],[,b]) => b - a)[0]?.[0] ?? "red_meat",
+    }))
+    .sort((a, b) => (a.week < b.week ? -1 : 1));
 }
 
-// ── Animated counter ──────────────────────────────────────────────────────
+// ── Breakdown by food type ────────────────────────────────────────────
+function buildBreakdown(scans: ScanRecord[]) {
+  const counts: Record<string, { count: number; co2: number }> = {};
+  for (const s of scans) {
+    for (const ind of s.foodIndicators ?? []) {
+      if (!counts[ind]) counts[ind] = { count: 0, co2: 0 };
+      counts[ind].count += 1;
+      counts[ind].co2 += CO2_BY_INDICATOR[ind] ?? 0;
+    }
+  }
+  return Object.entries(counts)
+    .map(([ind, d]) => ({ ind, ...d }))
+    .sort((a, b) => b.co2 - a.co2);
+}
+
+// ── Animated counter ──────────────────────────────────────────────────
 function AnimatedNumber({ value, decimals = 1 }: { value: number; decimals?: number }) {
   const [displayed, setDisplayed] = useState(0);
   const frameRef = useRef<number | null>(null);
-  const startRef = useRef<number | null>(null);
   const duration = 1400;
 
   useEffect(() => {
     const start = performance.now();
-    startRef.current = start;
     const animate = (now: number) => {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / duration, 1);
+      const progress = Math.min((now - start) / duration, 1);
       const ease = 1 - Math.pow(1 - progress, 3);
       setDisplayed(value * ease);
       if (progress < 1) frameRef.current = requestAnimationFrame(animate);
@@ -75,7 +118,7 @@ function AnimatedNumber({ value, decimals = 1 }: { value: number; decimals?: num
   return <>{displayed.toFixed(decimals)}</>;
 }
 
-// ── Custom tooltip ─────────────────────────────────────────────────────────
+// ── Custom tooltip ────────────────────────────────────────────────────
 function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload: WeekBucket }[] }) {
   if (!active || !payload?.[0]) return null;
   const d = payload[0].payload;
@@ -83,29 +126,27 @@ function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload
     <div className="bg-card border border-border/50 rounded-lg p-3 shadow-xl text-xs">
       <p className="text-muted-foreground mb-1">Week of {d.week}</p>
       <p className="font-semibold text-green-400">{d.co2Saved.toFixed(1)} kg CO₂ saved</p>
-      <p className="text-foreground/70 mt-0.5">{d.meals} meal{d.meals !== 1 ? "s" : ""} swapped</p>
+      <p className="text-foreground/70 mt-0.5">{d.meals} scan{d.meals !== 1 ? "s" : ""} · {INDICATOR_LABELS[d.topIndicator] ?? d.topIndicator}</p>
     </div>
   );
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────
+// ── Main ──────────────────────────────────────────────────────────────
 export default function Impact() {
   const [revealed, setRevealed] = useState(false);
   const scans = useMemo(() => getScans(), []);
   const weeklyData = useMemo(() => buildWeeklyData(scans), [scans]);
+  const breakdown = useMemo(() => buildBreakdown(scans), [scans]);
 
-  const totalCo2 = useMemo(
-    () => scans.filter(isRedMeatAdvice).length * KG_CO2_PER_MEAL,
-    [scans]
-  );
+  const totalCo2 = useMemo(() => scans.reduce((s, sc) => s + scanCo2(sc), 0), [scans]);
   const carMilesSaved = totalCo2 / KG_CO2_PER_CAR_MILE;
   const treeDaysSaved = (totalCo2 / KG_CO2_PER_TREE_YEAR) * 365;
-  const qualifyingScans = scans.filter(isRedMeatAdvice).length;
+  const qualifyingScans = useMemo(() => scans.filter((s) => s.foodIndicators?.length).length, [scans]);
 
   const maxBar = Math.max(...weeklyData.map((d) => d.co2Saved), 1);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col p-4 sm:p-8 pb-28 max-w-2xl mx-auto">
+    <div className="min-h-[100dvh] flex flex-col p-4 sm:p-8 pb-32 max-w-2xl mx-auto">
       <div className="mb-6 mt-2 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
@@ -116,7 +157,7 @@ export default function Impact() {
             Carbon saved from diet changes
           </p>
         </div>
-        <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/30 rounded-full px-3 py-1.5">
+        <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/30 rounded-full px-3 py-1.5 flex-shrink-0">
           <Zap className="w-3.5 h-3.5 text-green-400" />
           <span className="text-xs font-mono text-green-400 uppercase tracking-wider">
             {qualifyingScans} swaps
@@ -124,38 +165,42 @@ export default function Impact() {
         </div>
       </div>
 
-      {/* Big CTA button */}
-      <motion.div
-        whileTap={{ scale: 0.97 }}
+      {/* Big CTA button with stroke burst effect */}
+      <StrokeBurst
+        color="#22c55e"
         className="mb-6"
+        onBurst={() => setRevealed((v) => !v)}
       >
-        <button
-          onClick={() => setRevealed((v) => !v)}
-          className={`w-full rounded-xl border-2 transition-all duration-500 p-5 flex items-center justify-between gap-4 group
-            ${revealed
-              ? "border-green-500/60 bg-green-500/10 shadow-[0_0_40px_-8px_rgba(34,197,94,0.4)]"
-              : "border-green-500/30 bg-green-500/5 hover:border-green-500/60 hover:bg-green-500/10 hover:shadow-[0_0_40px_-8px_rgba(34,197,94,0.3)]"
-            }`}
-        >
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-500
-              ${revealed ? "bg-green-500/30" : "bg-green-500/15 group-hover:bg-green-500/25"}`}>
-              <Leaf className={`w-6 h-6 transition-all duration-500 ${revealed ? "text-green-300 scale-110" : "text-green-400"}`} />
+        <motion.div whileTap={{ scale: 0.97 }}>
+          <button
+            className={`w-full rounded-xl border-2 transition-all duration-500 p-5 flex items-center justify-between gap-4 group ripple-btn
+              ${revealed
+                ? "border-green-500/60 bg-green-500/10 shadow-[0_0_40px_-8px_rgba(34,197,94,0.4)]"
+                : "border-green-500/30 bg-green-500/5 hover:border-green-500/60 hover:bg-green-500/10 hover:shadow-[0_0_40px_-8px_rgba(34,197,94,0.3)]"
+              }`}
+          >
+            <div className="flex items-center gap-4">
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-500
+                ${revealed ? "bg-green-500/30" : "bg-green-500/15 group-hover:bg-green-500/25"}`}>
+                <Leaf className={`w-6 h-6 transition-all duration-500 ${revealed ? "text-green-300 scale-110" : "text-green-400"}`} />
+              </div>
+              <div className="text-left">
+                <p className="font-semibold text-foreground text-sm">
+                  {revealed ? "Your Carbon Savings" : "Calculate My Carbon Impact"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Based on {qualifyingScans} scan{qualifyingScans !== 1 ? "s" : ""} with AI-detected diet markers
+                </p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="font-semibold text-foreground text-sm">
-                {revealed ? "Your Carbon Savings" : "Calculate My Carbon Impact"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Based on {qualifyingScans} dietary recommendation{qualifyingScans !== 1 ? "s" : ""} from your scans
-              </p>
-            </div>
-          </div>
-          <motion.div animate={{ rotate: revealed ? 180 : 0 }} transition={{ duration: 0.3 }}>
-            <ChevronDown className="w-5 h-5 text-green-400" />
-          </motion.div>
-        </button>
-      </motion.div>
+            <motion.div animate={{ rotate: revealed ? 180 : 0 }} transition={{ duration: 0.3 }}>
+              <svg className="w-5 h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </motion.div>
+          </button>
+        </motion.div>
+      </StrokeBurst>
 
       {/* Revealed content */}
       <AnimatePresence>
@@ -176,11 +221,12 @@ export default function Impact() {
               >
                 <Flame className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" strokeWidth={1.5} />
                 <p className="text-muted-foreground/60 font-mono text-xs uppercase tracking-widest mb-2">
-                  No dietary swaps tracked yet
+                  No diet markers detected yet
                 </p>
-                <p className="text-muted-foreground/50 text-xs">
-                  Scan a sample — when the AI recommends reducing red meat or heavy foods,
-                  each swap is counted here.
+                <p className="text-muted-foreground/50 text-xs leading-relaxed">
+                  Scan a sample — the AI visually analyses colour, texture, and form to detect
+                  red meat, fried foods, dairy, and processed food markers. Each flagged scan
+                  counts as a swap here.
                 </p>
               </motion.div>
             ) : (
@@ -194,93 +240,44 @@ export default function Impact() {
                   className="grid grid-cols-3 gap-3"
                 >
                   {[
-                    {
-                      icon: <Leaf className="w-4 h-4 text-green-400" />,
-                      value: <AnimatedNumber value={totalCo2} decimals={1} />,
-                      unit: "kg CO₂",
-                      label: "Total saved",
-                      color: "text-green-400",
-                    },
-                    {
-                      icon: <Car className="w-4 h-4 text-blue-400" />,
-                      value: <AnimatedNumber value={carMilesSaved} decimals={0} />,
-                      unit: "miles",
-                      label: "Car equivalent",
-                      color: "text-blue-400",
-                    },
-                    {
-                      icon: <TreePine className="w-4 h-4 text-emerald-400" />,
-                      value: <AnimatedNumber value={treeDaysSaved} decimals={0} />,
-                      unit: "tree-days",
-                      label: "Absorption equiv.",
-                      color: "text-emerald-400",
-                    },
+                    { icon: <Leaf className="w-4 h-4 text-green-400" />, value: <AnimatedNumber value={totalCo2} />, unit: "kg CO₂", label: "Total saved", color: "text-green-400" },
+                    { icon: <Car className="w-4 h-4 text-blue-400" />, value: <AnimatedNumber value={carMilesSaved} decimals={0} />, unit: "miles", label: "Car equiv.", color: "text-blue-400" },
+                    { icon: <TreePine className="w-4 h-4 text-emerald-400" />, value: <AnimatedNumber value={treeDaysSaved} decimals={0} />, unit: "tree-days", label: "Absorbed", color: "text-emerald-400" },
                   ].map((s, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.15 + i * 0.07 }}
-                      className="glass-panel rounded-xl p-3 flex flex-col items-center text-center gap-1"
-                    >
+                    <motion.div key={i} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 + i * 0.07 }}
+                      className="glass-panel rounded-xl p-3 flex flex-col items-center text-center gap-1">
                       {s.icon}
                       <p className={`text-lg font-bold tabular-nums ${s.color}`}>{s.value}</p>
                       <p className="text-[10px] text-muted-foreground font-mono">{s.unit}</p>
-                      <p className="text-[9px] text-muted-foreground/60 uppercase tracking-widest leading-tight">
-                        {s.label}
-                      </p>
+                      <p className="text-[9px] text-muted-foreground/60 uppercase tracking-widest leading-tight">{s.label}</p>
                     </motion.div>
                   ))}
                 </motion.div>
 
                 {/* Bar chart */}
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.25 }}
-                  className="glass-panel rounded-xl p-4"
-                >
+                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
+                  className="glass-panel rounded-xl p-4">
                   <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-xs text-muted-foreground uppercase tracking-widest">
-                      kg CO₂ saved / week
-                    </span>
+                    <span className="font-mono text-xs text-muted-foreground uppercase tracking-widest">kg CO₂ saved / week</span>
                     <span className="font-mono text-xs text-muted-foreground">Last 12 wks</span>
                   </div>
                   {weeklyData.length === 0 ? (
                     <div className="h-40 flex items-center justify-center">
-                      <p className="text-muted-foreground/40 text-xs font-mono uppercase tracking-widest">
-                        No recent data
-                      </p>
+                      <p className="text-muted-foreground/40 text-xs font-mono uppercase tracking-widest">No recent data</p>
                     </div>
                   ) : (
                     <ResponsiveContainer width="100%" height={180}>
                       <BarChart data={weeklyData} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.1)" vertical={false} />
-                        <XAxis
-                          dataKey="week"
-                          tick={{ fontSize: 9, fill: "rgba(128,128,128,0.5)" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 9, fill: "rgba(128,128,128,0.5)" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          content={(p) => (
-                            <BarTooltip
-                              active={p.active}
-                              payload={p.payload as { payload: WeekBucket }[]}
-                            />
-                          )}
-                          cursor={{ fill: "rgba(34,197,94,0.06)" }}
-                        />
+                        <XAxis dataKey="week" tick={{ fontSize: 9, fill: "rgba(128,128,128,0.5)" }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 9, fill: "rgba(128,128,128,0.5)" }} axisLine={false} tickLine={false} />
+                        <Tooltip content={(p) => <BarTooltip active={p.active} payload={p.payload as { payload: WeekBucket }[]} />} cursor={{ fill: "rgba(34,197,94,0.06)" }} />
                         <Bar dataKey="co2Saved" radius={[4, 4, 0, 0]}>
                           {weeklyData.map((entry, index) => (
                             <Cell
                               key={`cell-${index}`}
-                              fill={`rgba(34,197,94,${0.35 + 0.65 * (entry.co2Saved / maxBar)})`}
+                              fill={INDICATOR_COLORS[entry.topIndicator] ?? "#22c55e"}
+                              fillOpacity={0.4 + 0.6 * (entry.co2Saved / maxBar)}
                             />
                           ))}
                         </Bar>
@@ -289,27 +286,40 @@ export default function Impact() {
                   )}
                 </motion.div>
 
-                {/* Explanation */}
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.35 }}
-                  className="glass-panel rounded-xl p-4"
-                >
-                  <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">
-                    How this is calculated
-                  </p>
+                {/* Breakdown by food type */}
+                {breakdown.length > 0 && (
+                  <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32 }}
+                    className="glass-panel rounded-xl p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <UtensilsCrossed className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-mono text-xs text-muted-foreground uppercase tracking-widest">By food type</span>
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                      {breakdown.map((b) => (
+                        <div key={b.ind} className="flex items-center gap-3">
+                          <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: INDICATOR_COLORS[b.ind] ?? "#22c55e" }} />
+                          <span className="text-xs text-foreground/80 flex-1">{INDICATOR_LABELS[b.ind] ?? b.ind}</span>
+                          <span className="text-xs font-mono text-muted-foreground">{b.count} scan{b.count !== 1 ? "s" : ""}</span>
+                          <span className="text-xs font-mono font-semibold text-green-400">{b.co2.toFixed(1)} kg</span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* How it's calculated */}
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
+                  className="glass-panel rounded-xl p-4">
+                  <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">How it works</p>
                   <ul className="space-y-2">
                     {[
-                      "Each scan where the AI recommends reducing red meat or fatty meals counts as one meal swapped.",
-                      "Beef produces ~27 kg CO₂ per kg (IPCC). A 150 g serving = ~4.1 kg CO₂ avoided.",
-                      "Car equivalent uses the EPA average of 0.4 kg CO₂ per mile driven.",
-                      "Tree absorption is based on EPA's 21 kg CO₂ absorbed per mature tree per year.",
+                      "The AI analyses stool colour, texture, and consistency to detect dietary markers (dark colour → red meat; greasy sheen → fried foods; pale → dairy).",
+                      "Each scan with a detected marker counts as one avoided meal for that food category.",
+                      "CO₂ values: red meat 4.1 kg · dairy 3.2 kg · fried foods 2.8 kg · processed 1.5 kg per serving.",
+                      "Car miles use EPA's 0.4 kg CO₂/mile average. Tree absorption uses 21 kg/tree/year.",
                     ].map((line, i) => (
                       <li key={i} className="flex gap-2.5 text-xs text-foreground/70 leading-relaxed">
-                        <span className="flex-shrink-0 w-4 h-4 rounded-full bg-green-500/15 text-green-400 text-[9px] flex items-center justify-center font-bold mt-0.5">
-                          {i + 1}
-                        </span>
+                        <span className="flex-shrink-0 w-4 h-4 rounded-full bg-green-500/15 text-green-400 text-[9px] flex items-center justify-center font-bold mt-0.5">{i + 1}</span>
                         {line}
                       </li>
                     ))}
